@@ -1,0 +1,32 @@
+# Makefile.tv1 -- build & test riêng phần của TV1 (Generator + Sequential)
+# Tác giả: Nguyễn Hồng Nhung (TV1)
+#
+# Lưu ý: Makefile build toàn chương trình là file CHUNG của nhóm (do TV3
+# tổng hợp). File này chỉ để TV1 tự kiểm thử module của mình, không ghi đè
+# Makefile chung. Dùng:  make -f Makefile.tv1 test
+
+CC      := gcc
+CFLAGS  := -O2 -Wall -Wextra -std=c11 -Iinclude
+# Sequential dùng omp_get_wtime nếu có -fopenmp, nếu không sẽ tự dùng
+# clock_gettime. Thêm -fopenmp để đo thời gian theo đúng quy ước nhóm:
+# CFLAGS += -fopenmp
+
+GEN_SRC := src/generator.c
+SEQ_SRC := src/generator.c src/sequential.c
+
+.PHONY: all test test_generator test_sequential clean
+
+all: test
+
+test: test_generator test_sequential
+
+test_generator:
+	$(CC) $(CFLAGS) $(GEN_SRC) tests/test_generator.c -o test_generator
+	./test_generator
+
+test_sequential:
+	$(CC) $(CFLAGS) $(SEQ_SRC) tests/test_sequential.c -o test_sequential
+	./test_sequential
+
+clean:
+	rm -f test_generator test_sequential
