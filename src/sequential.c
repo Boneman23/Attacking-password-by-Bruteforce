@@ -1,7 +1,11 @@
 /*
  * sequential.c -- Hiện thực Sequential Brute Force (của TV1)
  * Project : Parallel Password Brute Force Simulator
- * Tác giả : Nguyễn Hồng Nhung (TV1)
+ * Tác giả : Nguyễn Thanh Cương (TV1)
+ *
+ * Mô hình đúng: brute-force CHỈ biết target_hash = password_hash(mật khẩu
+ * gốc), KHÔNG biết mật khẩu rõ. Với mỗi ứng viên, tính password_hash(ứng
+ * viên) rồi so khớp với target_hash (không so sánh chuỗi rõ).
  */
 /* Cho clock_gettime/CLOCK_MONOTONIC khi biên dịch với -std=c11 (strict). */
 #ifndef _POSIX_C_SOURCE
@@ -17,6 +21,7 @@
 
 #include "common.h"
 #include "generator.h"
+#include "hash.h"
 
 /* --- Bộ đếm thời gian: dùng omp_get_wtime nếu biên dịch -fopenmp,
  *     ngược lại dùng clock_gettime(CLOCK_MONOTONIC). Nhờ vậy module
@@ -36,17 +41,18 @@ static double now_seconds(void) {
 /*
  * Kiểm tra cấu hình. Trả về 1 nếu hợp lệ.
  * Phân biệt rõ:
- *   - LỖI CẤU HÌNH (hàm này trả 0): charset rỗng / trùng ký tự, con trỏ
- *     NULL, độ dài sai, target sai độ dài, không gian bị tràn.
- *   - "target hợp lệ về độ dài nhưng chứa ký tự ngoài charset" KHÔNG bị
- *     coi là lỗi ở đây: nó là target NẰM NGOÀI không gian tìm kiếm, vòng
- *     lặp exhaustive sẽ chạy đủ N và trả về found = 0 (trường hợp "không
- *     tồn tại"). Việc so khớp từng ký tự do generator + strcmp đảm nhiệm.
+ *   - LỖI CẤU HÌNH (hàm này trả 0): con trỏ NULL, charset rỗng / trùng
+ *     ký tự, password_length sai, không gian bị tràn uint64.
+ *   - "mật khẩu gốc nằm ngoài không gian charset" KHÔNG phải lỗi: khi đó
+ *     không ứng viên nào băm ra target_hash, vòng lặp exhaustive chạy đủ
+ *     N và trả về found = 0 (trường hợp "không tồn tại").
+ *
+ * Lưu ý: ở mô hình hash, cấu hình không còn chứa mật khẩu rõ nên không
+ * kiểm tra "độ dài target" được nữa — target chỉ là một giá trị hash.
  */
 static int validate_config(const SearchConfig *config, uint64_t *total_out) {
     if (config == NULL)              { fprintf(stderr, "[sequential] config NULL\n"); return 0; }
     if (config->charset == NULL)     { fprintf(stderr, "[sequential] charset NULL\n"); return 0; }
-    if (config->target == NULL)      { fprintf(stderr, "[sequential] target NULL\n");  return 0; }
 
     int L = config->password_length;
     if (L < 1 || L > MAX_PASSWORD_LENGTH) {
@@ -63,12 +69,6 @@ static int validate_config(const SearchConfig *config, uint64_t *total_out) {
         unsigned char uc = (unsigned char)config->charset[i];
         if (seen[uc]) { fprintf(stderr, "[sequential] charset trung ky tu\n"); return 0; }
         seen[uc] = 1;
-    }
-
-    /* target phải đúng độ dài password_length */
-    if (strlen(config->target) != (size_t)L) {
-        fprintf(stderr, "[sequential] target sai do dai\n");
-        return 0;
     }
 
     /* tính N và kiểm tra tràn */
@@ -95,7 +95,6 @@ Result run_sequential(const SearchConfig *config) {
     }
 
     const char *charset = config->charset;
-    const char *target  = config->target;
     int L = config->password_length;
 
     char candidate[MAX_PASSWORD_LENGTH + 1];
@@ -107,7 +106,10 @@ Result run_sequential(const SearchConfig *config) {
         generate_password(i, charset, L, candidate);
         r.attempts++;
 
-        if (strcmp(candidate, target) == 0) {
+        /* Tính MD5 của ứng viên rồi so khớp với target_hash (không so chuỗi rõ). */
+        unsigned char digest[MD5_DIGEST_LEN];
+        password_hash(candidate, digest);
+        if (memcmp(digest, config->target_hash, MD5_DIGEST_LEN) == 0) {
             if (!r.found) {
                 r.found       = 1;
                 r.found_index = i;

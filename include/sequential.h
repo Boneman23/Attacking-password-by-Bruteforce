@@ -1,7 +1,7 @@
 /*
  * sequential.h -- Giao diện module Sequential Brute Force (của TV1)
  * Project : Parallel Password Brute Force Simulator
- * Tác giả : Nguyễn Hồng Nhung (TV1)
+ * Tác giả : Nguyễn Thanh Cương (TV1)
  *
  * Giữ nguyên chữ ký hàm theo mục 3.3 của tài liệu phân công.
  */
@@ -12,7 +12,8 @@
 
 /*
  * Duyệt tuần tự toàn bộ không gian [0, N-1] (chế độ exhaustive baseline):
- * sinh ứng viên, so sánh với target, đếm attempts.
+ * sinh ứng viên, tính password_hash(ứng viên) rồi SO KHỚP với
+ * config->target_hash, đếm attempts.
  *
  * Quy ước kết quả (mục 3.6):
  *   - found = 1, found_index = chỉ số nhỏ nhất khớp; nếu không khớp

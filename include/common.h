@@ -1,7 +1,7 @@
 /*
  * common.h -- Kiểu dữ liệu dùng chung cho toàn project
  * Project : Parallel Password Brute Force Simulator
- * Tác giả : Nguyễn Hồng Nhung (TV1)
+ * Tác giả : Nguyễn Thanh Cương (TV1)
  *
  * File này là HỢP ĐỒNG GIAO DIỆN chung (mục 3.1 của tài liệu phân công).
  * Đây là file sở hữu chung của cả nhóm; TV1 chỉ hiện thực hoá đúng bản
@@ -21,8 +21,10 @@ typedef enum {
 
 typedef struct {
     const char *charset;      /* Tập ký tự được phép                 */
-    const char *target;       /* Mật khẩu mục tiêu giả lập           */
-    int password_length;      /* Độ dài cố định của target           */
+    unsigned char target_hash[16]; /* MD5 (16 byte) của mật khẩu cần bẻ.
+                                 Brute-force CHỈ biết hash này (= MD5 của
+                                 mật khẩu gốc), KHÔNG biết mật khẩu rõ. */
+    int password_length;      /* Độ dài mật khẩu cần dò                */
     int num_threads;          /* Số thread; sequential không dùng    */
     int chunk_size;           /* Chunk cho dynamic scheduling        */
 } SearchConfig;
