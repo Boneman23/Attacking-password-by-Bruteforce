@@ -15,6 +15,7 @@
  */
 
 #include "common.h"
+#include "hash.h"
 #include "parallel.h"
 
 #include <assert.h>
@@ -72,33 +73,34 @@ int main(void)
     const int length = 3;
     const uint64_t total = 1000; /* 10^3 */
 
-    /* Voi exhaustive tren toan bo charset, moi chuoi hop le deu nam trong
-       khong gian tim kiem, nen truong hop "khong tim thay that su" chi xay
-       ra khi target chua ky tu KHONG thuoc charset (cau hinh khong hop le).
-       Day cung la truong hop can kiem tra theo muc 3.6: khong am tham chay
-       voi du lieu sai. */
+    /* Voi mo hinh hash MD5, moi chuoi hop le nam trong khong gian deu
+       co the do ra bang target_hash = MD5(password). Neu mat khau goc chua
+       ky tu NGOAI charset (vd: "0X0"), khong ung vien nao bam trung -> duyet
+       het N van khong tim thay (found = 0, found_index = UINT64_MAX, attempts = N).
+       Cac loi cau hinh thuc su (charset trung, rong, threads <= 0, NULL)
+       phai tra ve attempts = 0 theo muc 3.6. */
     struct {
         const char *name;
-        const char *target;
+        const char *password;
         int found;
         uint64_t found_index;
-        uint64_t expected_total; /* 0 neu config khong hop le */
+        uint64_t expected_total;
     } cases[] = {
-        {"target_dau",           "000", 1, 0,   total},
-        {"target_giua",          "042", 1, 42,  total},
-        {"target_cuoi",          "999", 1, 999, total},
-        {"target_khong_hop_le",  "0X0", 0, 0,   0}, /* 'X' khong thuoc charset */
+        {"target_dau",             "000", 1, 0,          total},
+        {"target_giua",            "042", 1, 42,         total},
+        {"target_cuoi",            "999", 1, 999,        total},
+        {"target_ngoai_khong_gian","0X0", 0, UINT64_MAX, total}, /* 'X' ngoai charset -> not found */
     };
 
     int thread_options[] = {1, 2, 4};
     ScheduleKind schedule_options[] = {SCHEDULE_STATIC, SCHEDULE_DYNAMIC};
 
     for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
-        printf("Test case: %s (target=\"%s\")\n", cases[c].name, cases[c].target);
+        printf("Test case: %s (MD5(\"%s\"))\n", cases[c].name, cases[c].password);
 
         SearchConfig config;
         config.charset = charset;
-        config.target = cases[c].target;
+        password_hash(cases[c].password, config.target_hash);
         config.password_length = length;
         config.num_threads = 1;
         config.chunk_size = 16;
@@ -112,6 +114,34 @@ int main(void)
         }
         printf("\n");
     }
+
+    printf("Test case: cau hinh khong hop le (attempts = 0)\n");
+    {
+        SearchConfig bad_dup = {.charset = "aab", .password_length = 2, .num_threads = 2, .chunk_size = 1};
+        password_hash("ab", bad_dup.target_hash);
+        check_case("charset_trung", bad_dup, 0, 0, UINT64_MAX, 2, SCHEDULE_STATIC);
+
+        SearchConfig bad_threads = {.charset = "0123", .password_length = 2, .num_threads = 0, .chunk_size = 1};
+        password_hash("01", bad_threads.target_hash);
+        Result r_bad = run_parallel(&bad_threads, SCHEDULE_STATIC);
+        if (r_bad.attempts == 0 && r_bad.found == 0) {
+            printf("  [PASS] num_threads=0 -> attempts=0\n");
+            g_pass++;
+        } else {
+            printf("  [FAIL] num_threads=0 -> got attempts=%llu\n", (unsigned long long)r_bad.attempts);
+            g_fail++;
+        }
+
+        Result r_null = run_parallel(NULL, SCHEDULE_STATIC);
+        if (r_null.attempts == 0 && r_null.found == 0) {
+            printf("  [PASS] config=NULL -> attempts=0\n");
+            g_pass++;
+        } else {
+            printf("  [FAIL] config=NULL -> got attempts=%llu\n", (unsigned long long)r_null.attempts);
+            g_fail++;
+        }
+    }
+    printf("\n");
 
     printf("Tong ket: %d PASS, %d FAIL\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;

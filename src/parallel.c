@@ -31,53 +31,52 @@
 
 #include "parallel.h"
 #include "generator.h"
+#include "hash.h"
 
 #include <omp.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdint.h>
 
 /* Kiem tra cau hinh truoc khi chay, dung chung quy uoc voi Sequential */
 static int validate_config(const SearchConfig *config, uint64_t *out_total)
 {
-    if (config == NULL || config->charset == NULL || config->target == NULL) {
+    if (config == NULL || config->charset == NULL) {
+        fprintf(stderr, "[parallel] config hoac charset NULL\n");
         return 0;
     }
     if (config->password_length <= 0 ||
         config->password_length > MAX_PASSWORD_LENGTH) {
+        fprintf(stderr, "[parallel] password_length khong hop le: %d\n",
+                config->password_length);
         return 0;
     }
     if (config->num_threads <= 0) {
+        fprintf(stderr, "[parallel] num_threads khong hop le: %d\n",
+                config->num_threads);
         return 0;
     }
 
     int charset_len = (int)strlen(config->charset);
     if (charset_len <= 0) {
+        fprintf(stderr, "[parallel] charset rong\n");
         return 0;
     }
 
     /* charset khong duoc chua ky tu trung lap */
+    int seen[256] = {0};
     for (int i = 0; i < charset_len; i++) {
-        for (int j = i + 1; j < charset_len; j++) {
-            if (config->charset[i] == config->charset[j]) {
-                return 0;
-            }
-        }
-    }
-
-    /* target phai co dung password_length ky tu */
-    if ((int)strlen(config->target) != config->password_length) {
-        return 0;
-    }
-
-    /* moi ky tu cua target phai thuoc charset */
-    for (int i = 0; i < config->password_length; i++) {
-        if (strchr(config->charset, config->target[i]) == NULL) {
+        unsigned char uc = (unsigned char)config->charset[i];
+        if (seen[uc]) {
+            fprintf(stderr, "[parallel] charset trung ky tu\n");
             return 0;
         }
+        seen[uc] = 1;
     }
 
     uint64_t total = 0;
     if (!calculate_search_space(&total, charset_len, config->password_length)) {
+        fprintf(stderr, "[parallel] khong gian tim kiem bi tran uint64\n");
         return 0;
     }
 
@@ -102,7 +101,6 @@ Result run_parallel(const SearchConfig *config, ScheduleKind schedule)
 
     int password_length = config->password_length;
     const char *charset = config->charset;
-    const char *target = config->target;
     int chunk = (config->chunk_size > 0) ? config->chunk_size : 1;
 
     /* Thiet lap kieu lap lich se duoc dung boi schedule(runtime) ben duoi.
@@ -123,10 +121,12 @@ Result run_parallel(const SearchConfig *config, ScheduleKind schedule)
         reduction(+:attempts) reduction(min:found_index)
     for (uint64_t index = 0; index < total; index++) {
         char candidate[MAX_PASSWORD_LENGTH + 1]; /* private: khai bao trong than vong lap */
+        unsigned char digest[MD5_DIGEST_LEN];
 
         if (generate_password(index, charset, password_length, candidate)) {
             attempts++;
-            if (strcmp(candidate, target) == 0) {
+            password_hash(candidate, digest);
+            if (memcmp(digest, config->target_hash, MD5_DIGEST_LEN) == 0) {
                 if (index < found_index) {
                     found_index = index;
                 }
