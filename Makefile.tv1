@@ -1,5 +1,5 @@
 # Makefile.tv1 -- build & test riêng phần của TV1 (Generator + Sequential)
-# Tác giả: Nguyễn Hồng Nhung (TV1)
+# Tác giả: Nguyễn Thanh Cương (TV1)
 #
 # Lưu ý: Makefile build toàn chương trình là file CHUNG của nhóm (do TV3
 # tổng hợp). File này chỉ để TV1 tự kiểm thử module của mình, không ghi đè
@@ -12,7 +12,7 @@ CFLAGS  := -O2 -Wall -Wextra -std=c11 -Iinclude
 # CFLAGS += -fopenmp
 
 GEN_SRC := src/generator.c
-SEQ_SRC := src/generator.c src/sequential.c
+SEQ_SRC := src/generator.c src/sequential.c src/hash.c
 
 .PHONY: all test test_generator test_sequential clean
 

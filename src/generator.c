@@ -1,7 +1,7 @@
 /*
  * generator.c -- Hiện thực module Generator (của TV1)
  * Project : Parallel Password Brute Force Simulator
- * Tác giả : Nguyễn Hồng Nhung (TV1)
+ * Tác giả : Nguyễn Thanh Cương (TV1)
  */
 #include "generator.h"
 
