@@ -87,7 +87,7 @@ if ($Target -eq "all" -or $Target -eq "bench") {
     }
 }
 
-if ($Target -eq "flags") {
+if ($Target -eq "all" -or $Target -eq "flags") {
     $MainSrc = Join-Path $ProjectRoot "src\main.cpp"
     if (-not (Test-Path $MainSrc)) {
         Write-Error "src/main.cpp not found for flags build."

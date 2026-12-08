@@ -46,7 +46,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Toàn bộ 7 kernel OpenMP và bộ kiểm thử tự động đa luồng.
 - Chỉnh sửa: Sử dụng `volatile double` đối xứng trong cả `UnpaddedCell` (`omp_false_sharing`) và `alignas(64) CacheLineAlignedCell` (`omp_padded`) để trình biên dịch ở mức `-O3` không nâng biến mảng lên thanh ghi, từ đó cô lập công bằng tác động vật lý của xung đột cache line 64-byte (giao thức MESI) so với khi căn chỉnh 64-byte.
 - Kiểm chứng: Biên dịch với OpenMP 5.2 (`_OPENMP = 202111`, `max_threads = 22`) không có cảnh báo; chạy toàn bộ test đa luồng đạt `[PASS] All sequential & OpenMP parallel unit tests passed in 86.8656 ms`, sai số tương đối mọi phương án so với chuẩn `seq_kahan` đều nhỏ hơn `1e-10`.
-- Commit/issue liên quan: Commit 4 (`feat(openmp): implement parallel dot product variants and thread-safety tests`)
+- Commit/issue liên quan: `42c15ab` (`feat(openmp): implement parallel dot product variants and thread-safety tests`)
+
+### 5
+- Thời gian: 2026-12-08 16:47 - 16:50 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Xây dựng giao diện CLI chạy thực nghiệm (`src/main.cpp`), script sinh dữ liệu lớn (`scripts/generate_data.py`), script biên dịch đa mức tối ưu (`-O0`, `-O2`, `-O3 -march=native`) và script điều phối thực nghiệm tự động (`scripts/run_experiments.ps1`).
+- Prompt hoặc tóm tắt prompt: Hoàn thiện CLI hỗ trợ 4 chế độ (`scaling`, `phases`, `file`, `info`) xuất log CSV chi tiết từng lần chạy với tách pha thời gian (`alloc_ms`, `init_ms`, `io_ms`, `compute_ms`, `total_ms`) và sai số so với Kahan; bổ sung biến `volatile` chống loại bỏ mã chết (DCE) ở `-O3`.
+- Kết quả: Tệp `src/main.cpp`, `scripts/generate_data.py`, cập nhật `scripts/build.ps1` và `scripts/run_experiments.ps1`.
+- Phần đã sử dụng: Toàn bộ mã nguồn CLI và bộ script tự động hóa thí nghiệm.
+- Chỉnh sửa: Thiết lập ngưỡng an toàn `max_recommended_n` cho các phương án đối chứng chậm (`omp_atomic` chạy tới `N = 10^6`, `omp_false_sharing` và `omp_padded` chạy tới `N = 10^7`) để thu thập đầy đủ bằng chứng thực nghiệm mà không gây treo lâu ở `N = 10^8`.
+- Kiểm chứng: Biên dịch thành công cả 5 tệp thực thi với GCC 16.2.0; chạy kiểm tra `--mode info`, `--mode file` trên dữ liệu mẫu text và trên tệp nhị phân sinh bởi `generate_data.py` (`N = 5000`, sai số tương đối `2.37e-16`).
+- Commit/issue liên quan: Commit 5 (`feat(cli): build benchmark runner, data generator, and experiment scripts`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
