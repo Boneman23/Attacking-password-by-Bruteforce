@@ -7,7 +7,7 @@
 ## 1. Cấu trúc Thư mục
 
 ```text
-dot_product_openmp/
+A1_Dot_Product/
 ├── README.md                  # Tài liệu hướng dẫn cài đặt, chạy và tái lập thực nghiệm
 ├── AI_USAGE.md                # Nhật ký công khai sử dụng AI theo mẫu quy định (mục B.2)
 ├── AI_USAGE.docx              # Bản Microsoft Word của nhật ký công khai sử dụng AI
@@ -60,7 +60,7 @@ Toàn bộ kết quả trong thư mục `results/` được đo thực tế trê
 
 ## 3. Hướng dẫn Biên dịch, Kiểm thử và Tái lập Thực nghiệm
 
-Mở **Windows PowerShell** tại thư mục gốc `dot_product_openmp/` và thực hiện tuần tự các bước sau:
+Mở **Windows PowerShell** tại thư mục `A1_Dot_Product/` và thực hiện tuần tự các bước sau:
 
 ### Bước 1: Biên dịch mã nguồn và bộ kiểm thử
 ```powershell

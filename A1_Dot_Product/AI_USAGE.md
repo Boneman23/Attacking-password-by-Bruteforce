@@ -90,7 +90,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Cấu trúc trình bày báo cáo, bảng tổng hợp số liệu từ `results/summary_*.csv`, nội dung 12 trang slide và công cụ đóng gói chuẩn OpenXML (`.docx`, `.pptx`).
 - Chỉnh sửa: Rà soát từng con số trong bảng của `REPORT.md` và `SLIDES.md` khớp chính xác với tệp `results/summary_scaling.csv`, `results/summary_phases.csv`, `results/summary_compiler_flags.csv`; ghi rõ nguồn và giấy phép CC0 của hàm băm `SplitMix64`.
 - Kiểm chứng: Chạy `python scripts/export_docs.py` kiểm tra tính hợp lệ cú pháp XML (`ElementTree.fromstring`) trên mọi thành phần bên trong tệp `.docx` và `.pptx`, đồng thời chạy lại `build/test_dot_product.exe data` đảm bảo toàn bộ kiểm thử vẫn đạt `[PASS]`.
-- Commit/issue liên quan: Commit 8 (`docs: finalize README, report, slides, DOCX/PPTX exports, and AI_USAGE`)
+- Commit/issue liên quan: `169cb5d` (`docs: finalize README, report, slides, DOCX/PPTX exports, and AI_USAGE`)
+
+### 9
+- Thời gian: 2026-12-08 21:44 - 21:47 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Tích hợp toàn bộ lịch sử 8 commits của bài toán Tích vô hướng 2 Vector (`dot_product_openmp`) vào thư mục `A1_Dot_Product/` trên nhánh `feature/nxb` của kho Git nhóm (`Boneman23/Attacking-password-by-Bruteforce`), thay thế mục gitlink lỗi `mode 160000` trước đó bằng cây thư mục thật (`mode 040000`).
+- Prompt hoặc tóm tắt prompt: Đồng bộ nhánh `feature/nxb` với `origin/main`, gỡ bỏ mục gitlink rỗng `A1_Dot_Product`, tái hiện đầy đủ 8 commits phát triển cuốn chiếu vào `A1_Dot_Product/`, đồng bộ đường dẫn trong `README.md` và `AI_USAGE.docx` mà không làm ảnh hưởng đến mã nguồn Brute-Force ở thư mục gốc.
+- Kết quả: Cây thư mục `A1_Dot_Product/` chứa đủ 42 tệp được theo dõi cùng lịch sử 8 commits phát triển tách bạch trên nhánh `feature/nxb`.
+- Phần đã sử dụng: Quy trình tách gitlink `160000`, replay lần lượt 8 commits và cập nhật tài liệu đường dẫn theo repo nhóm.
+- Chỉnh sửa: Giữ nguyên toàn bộ mã nguồn, kết quả thực nghiệm, biểu đồ và chỉ cập nhật tham chiếu tên thư mục `dot_product_openmp/` thành `A1_Dot_Product/` trong `README.md` cùng mục nhật ký số 9 trong `AI_USAGE.md` / `AI_USAGE.docx`.
+- Kiểm chứng: Xác nhận `git ls-tree HEAD A1_Dot_Product` trả về `040000 tree`, `git diff --stat origin/main..HEAD` chỉ thay đổi trong phạm vi `A1_Dot_Product/`, và chạy lại bộ kiểm thử đơn vị với `A1_Dot_Product/data` đạt `[PASS]`.
+- Commit/issue liên quan: Branch `feature/nxb` (`docs(A1_Dot_Product): align directory paths for group repository integration`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
