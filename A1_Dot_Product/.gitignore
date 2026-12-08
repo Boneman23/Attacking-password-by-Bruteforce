@@ -1,0 +1,25 @@
+# Build outputs and binaries
+build/
+bin/
+*.exe
+*.o
+*.obj
+*.out
+*.pdb
+*.ilk
+
+# Large generated binary datasets (keep small sample_*.txt tracked)
+data/*.bin
+data/large_*.txt
+
+# Python cache & virtual environments
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
