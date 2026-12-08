@@ -1,0 +1,10 @@
+# Sample dataset: N=8 orthogonal Hadamard vectors, exact dot product = 0.0
+8 0.0
+1.0 1.0
+1.0 -1.0
+1.0 1.0
+1.0 -1.0
+-1.0 1.0
+-1.0 -1.0
+-1.0 1.0
+-1.0 -1.0

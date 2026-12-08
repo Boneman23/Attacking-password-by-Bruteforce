@@ -24,7 +24,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Toàn bộ các tệp header nền tảng và cài đặt tuần tự làm mốc đối chiếu chuẩn (`T_seq` và chuẩn độ chính xác Kahan).
 - Chỉnh sửa: Tách rõ khởi tạo tuần tự (`init_vectors_sequential`) và khởi tạo song song First-Touch (`init_vectors_parallel`) dùng chung hàm băm chỉ số để hai vector sinh ra giống hệt nhau từng bit ở mọi số luồng.
 - Kiểm chứng: Rà soát quản lý vòng đời bộ nhớ RAII (xóa copy constructor, cài đặt move semantics và giải phóng trong destructor) và chuẩn bị kiểm thử biên dịch + đối chiếu đáp án giải tích ở bước tiếp theo.
-- Commit/issue liên quan: Commit 2 (`feat(core): implement aligned vector utilities, split-phase timer, and sequential dot product`)
+- Commit/issue liên quan: `365bc8c` (`feat(core): implement aligned vector utilities, split-phase timer, and sequential dot product`)
+
+### 3
+- Thời gian: 2026-12-08 16:33 - 16:42 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Tạo bộ dữ liệu mẫu nhỏ có đáp án giải tích, viết script biên dịch tĩnh `scripts/build.ps1` và bộ kiểm thử đơn vị cho thuật toán tuần tự & I/O.
+- Prompt hoặc tóm tắt prompt: Tạo các tệp dữ liệu mẫu trong `data/`, viết `tests/test_dot_product.cpp` kiểm tra căn chỉnh bộ nhớ 64B, trường hợp biên, công thức tổng bình phương, độ chính xác Kahan trên chuỗi triệt tiêu số học lớn, đọc/ghi tệp text & binary và tính nhất quán khởi tạo song song.
+- Kết quả: 3 tệp dữ liệu mẫu (`sample_small_10.txt`, `sample_ortho_8.txt`, `sample_fractional_6.txt`), script `scripts/build.ps1` hỗ trợ liên kết tĩnh `-static -O3 -march=native -fopenmp` trên MSYS2 UCRT64 `g++`, và `tests/test_dot_product.cpp`.
+- Phần đã sử dụng: Toàn bộ bộ dữ liệu mẫu, script build và bộ kiểm thử đơn vị.
+- Chỉnh sửa: Cấu hình `scripts/build.ps1` tự động nạp đường dẫn `C:\msys64\ucrt64\bin` vào `PATH` khi gọi `g++.exe` và ưu tiên liên kết tĩnh (`-static`) để tệp thực thi chạy độc lập không phụ thuộc DLL ngoài.
+- Kiểm chứng: Biên dịch thành công không có cảnh báo (`-Wall -Wextra`) và chạy `build/test_dot_product.exe data` đạt `[PASS] All sequential & I/O unit tests passed in 14.0135 ms`.
+- Commit/issue liên quan: Commit 3 (`test: add sample datasets, build script, and sequential unit tests`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
