@@ -68,7 +68,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Toàn bộ 2,009 bản ghi đo thời gian thực nghiệm thật trên CPU `Intel(R) Core(TM) Ultra 7 155H` (16 nhân / 22 luồng, 31.61 GiB RAM, GCC 16.2.0, OpenMP 5.2).
 - Chỉnh sửa: Chuyển đoạn trích xuất Registry/Memory/Compiler Info sang `scripts/collect_env.py` để chạy tin cậy trên mọi phiên bản PowerShell.
 - Kiểm chứng: Kiểm tra tính toàn vẹn số dòng, không có giá trị NaN, và đối chiếu sai số tương đối cột `rel_error` trong cả 3 tệp CSV đều ở mức `1e-16` đến `1e-13` so với chuẩn cộng bù Kahan.
-- Commit/issue liên quan: Commit 6 (`exp: execute multi-scale benchmark suite and record raw measurements`)
+- Commit/issue liên quan: `9696d4f` (`exp: execute multi-scale benchmark suite and record raw measurements`)
+
+### 7
+- Thời gian: 2026-12-08 16:52 - 16:58 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Tính toán đầy đủ các chỉ số thống kê bền vững (`Median`, `Mean`, `Min`, `Max`, `Q1`, `Q3`, `IQR`, `StdDev`), `Speedup`, `Efficiency`, băng thông bộ nhớ hiệu dụng (`GB/s`), thông lượng (`GFLOP/s`) sang CSV/JSON và vẽ 7 biểu đồ PNG phân tích hiệu năng.
+- Prompt hoặc tóm tắt prompt: Viết `scripts/analyze_and_plot.py` tổng hợp dữ liệu từ 3 tệp CSV thô ra `summary_scaling.csv`, `summary_phases.csv`, `summary_compiler_flags.csv`, `summary_all.json` và `scripts/generate_charts.ps1` dựng 7 biểu đồ PNG độ phân giải cao (1600px) bằng `.NET System.Drawing` không phụ thuộc thư viện đồ họa ngoài.
+- Kết quả: 4 tệp thống kê tổng hợp (CSV & JSON) và 7 biểu đồ PNG trong `results/charts/` (`fig1` đến `fig7`).
+- Phần đã sử dụng: Toàn bộ bảng tổng hợp thống kê và 7 biểu đồ phân tích thực nghiệm.
+- Chỉnh sửa: Kiểm tra trực quan từng ảnh PNG sau khi xuất; điều chỉnh vị trí nhãn trần băng thông DRAM trên `fig3` để không cắt đường dữ liệu `N = 10^5` và bổ sung râu sai số khoảng tứ phân vị (`IQR` whiskers) lên từng cột của `fig5`.
+- Kiểm chứng: Đối chiếu chéo các con số trung vị, IQR, Speedup trên biểu đồ với bảng `summary_scaling.csv` và `summary_phases.csv` (ví dụ: ở `N = 10^8`, `omp_red_static` đạt `21.50 ms`, Speedup `4.13x`, băng thông `74.42 GB/s`; ở `N = 10^6`, `omp_simd_static` đạt `0.1343 ms`, Speedup `5.07x`, băng thông L3 `119.14 GB/s`).
+- Commit/issue liên quan: Commit 7 (`analysis: compute robust statistics and generate speedup/efficiency charts`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
