@@ -13,7 +13,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Sử dụng cấu trúc phân tích PCAM (Phân chia miền dữ liệu, Truyền thông rút gọn trên bộ nhớ chia sẻ, Tích tụ khối liên tiếp + SIMD & khử False Sharing, Ánh xạ Static/Dynamic/Guided trên kiến trúc CPU lai) và lộ trình 8 commits.
 - Chỉnh sửa: Chuẩn hóa thuật ngữ tiếng Việt khớp với bài giảng học phần (*Phân chia, Truyền thông, Tích tụ, Ánh xạ, Phụ thuộc dữ liệu, Cân bằng tải*) và điều chỉnh các mốc số luồng (`1, 2, 4, 6, 8, 12, 16, 22`) phù hợp với phần cứng thực tế của máy thí nghiệm (`Intel Core Ultra 7 155H`).
 - Kiểm chứng: Đối chiếu trực tiếp với slide bài giảng Bài 14 (Thiết kế các chương trình song song) và kiểm tra cấu hình phần cứng máy thật (16 nhân vật lý / 22 luồng logic, 31.61 GiB RAM).
-- Commit/issue liên quan: Commit 1 (`chore: initialize repository structure, PCAM design doc, and AI_USAGE log`)
+- Commit/issue liên quan: `5ecbb45` (`chore: initialize repository structure, PCAM design doc, and AI_USAGE log`)
+
+### 2
+- Thời gian: 2026-12-08 16:31 - 16:33 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Cài đặt lớp quản lý vùng nhớ căn chỉnh 64-byte theo RAII, bộ sinh dữ liệu tất định không phụ thuộc số luồng, bộ đo thời gian tách pha (`alloc`, `init`, `io`, `compute`, `total`) và các hàm tích vô hướng tuần tự.
+- Prompt hoặc tóm tắt prompt: Triển khai bước 2 theo kế hoạch đã duyệt (`include/timer.hpp`, `include/vector_io.hpp`, `include/dot_product.hpp`, `src/dot_sequential.cpp`), đảm bảo chống rò rỉ tài nguyên, không có trạng thái RNG chia sẻ gây race condition, và ghi nguồn hàm băm công cộng SplitMix64.
+- Kết quả: Cài đặt `AlignedVector` dùng `_aligned_malloc`/`_aligned_free` (64B), hàm băm chỉ số `deterministic_value` (SplitMix64 - CC0), hàm đọc/ghi tệp text & nhị phân, `Stopwatch`/`PhaseTimings`, `dot_seq_baseline` và `dot_seq_kahan`.
+- Phần đã sử dụng: Toàn bộ các tệp header nền tảng và cài đặt tuần tự làm mốc đối chiếu chuẩn (`T_seq` và chuẩn độ chính xác Kahan).
+- Chỉnh sửa: Tách rõ khởi tạo tuần tự (`init_vectors_sequential`) và khởi tạo song song First-Touch (`init_vectors_parallel`) dùng chung hàm băm chỉ số để hai vector sinh ra giống hệt nhau từng bit ở mọi số luồng.
+- Kiểm chứng: Rà soát quản lý vòng đời bộ nhớ RAII (xóa copy constructor, cài đặt move semantics và giải phóng trong destructor) và chuẩn bị kiểm thử biên dịch + đối chiếu đáp án giải tích ở bước tiếp theo.
+- Commit/issue liên quan: Commit 2 (`feat(core): implement aligned vector utilities, split-phase timer, and sequential dot product`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
