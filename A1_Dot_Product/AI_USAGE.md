@@ -35,7 +35,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Toàn bộ bộ dữ liệu mẫu, script build và bộ kiểm thử đơn vị.
 - Chỉnh sửa: Cấu hình `scripts/build.ps1` tự động nạp đường dẫn `C:\msys64\ucrt64\bin` vào `PATH` khi gọi `g++.exe` và ưu tiên liên kết tĩnh (`-static`) để tệp thực thi chạy độc lập không phụ thuộc DLL ngoài.
 - Kiểm chứng: Biên dịch thành công không có cảnh báo (`-Wall -Wextra`) và chạy `build/test_dot_product.exe data` đạt `[PASS] All sequential & I/O unit tests passed in 14.0135 ms`.
-- Commit/issue liên quan: Commit 3 (`test: add sample datasets, build script, and sequential unit tests`)
+- Commit/issue liên quan: `e2ef82b` (`test: add sample datasets, build script, and sequential unit tests`)
+
+### 4
+- Thời gian: 2026-12-08 16:43 - 16:46 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Cài đặt 7 biến thể song song OpenMP theo thiết kế PCAM và mở rộng bộ kiểm thử đa luồng để kiểm chứng không có race condition, deadlock hoặc sai số dấu phẩy động vượt ngưỡng.
+- Prompt hoặc tóm tắt prompt: Cài đặt `omp_atomic`, `omp_false_sharing`, `omp_padded`, `omp_red_static`, `omp_red_dynamic`, `omp_red_guided`, `omp_simd_static` trong `src/dot_openmp.cpp` và kiểm thử trên các mức luồng `1, 2, 4, 6, 8, 12, 16, 22` với kích thước số nguyên tố `N = 100003` cũng như trường hợp biên `N < P`.
+- Kết quả: Hoàn thiện `include/dot_product.hpp`, `src/dot_openmp.cpp` và bộ kiểm thử đa luồng trong `tests/test_dot_product.cpp`.
+- Phần đã sử dụng: Toàn bộ 7 kernel OpenMP và bộ kiểm thử tự động đa luồng.
+- Chỉnh sửa: Sử dụng `volatile double` đối xứng trong cả `UnpaddedCell` (`omp_false_sharing`) và `alignas(64) CacheLineAlignedCell` (`omp_padded`) để trình biên dịch ở mức `-O3` không nâng biến mảng lên thanh ghi, từ đó cô lập công bằng tác động vật lý của xung đột cache line 64-byte (giao thức MESI) so với khi căn chỉnh 64-byte.
+- Kiểm chứng: Biên dịch với OpenMP 5.2 (`_OPENMP = 202111`, `max_threads = 22`) không có cảnh báo; chạy toàn bộ test đa luồng đạt `[PASS] All sequential & OpenMP parallel unit tests passed in 86.8656 ms`, sai số tương đối mọi phương án so với chuẩn `seq_kahan` đều nhỏ hơn `1e-10`.
+- Commit/issue liên quan: Commit 4 (`feat(openmp): implement parallel dot product variants and thread-safety tests`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
