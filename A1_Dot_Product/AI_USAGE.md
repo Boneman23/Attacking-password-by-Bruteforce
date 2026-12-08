@@ -79,7 +79,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Toàn bộ bảng tổng hợp thống kê và 7 biểu đồ phân tích thực nghiệm.
 - Chỉnh sửa: Kiểm tra trực quan từng ảnh PNG sau khi xuất; điều chỉnh vị trí nhãn trần băng thông DRAM trên `fig3` để không cắt đường dữ liệu `N = 10^5` và bổ sung râu sai số khoảng tứ phân vị (`IQR` whiskers) lên từng cột của `fig5`.
 - Kiểm chứng: Đối chiếu chéo các con số trung vị, IQR, Speedup trên biểu đồ với bảng `summary_scaling.csv` và `summary_phases.csv` (ví dụ: ở `N = 10^8`, `omp_red_static` đạt `21.50 ms`, Speedup `4.13x`, băng thông `74.42 GB/s`; ở `N = 10^6`, `omp_simd_static` đạt `0.1343 ms`, Speedup `5.07x`, băng thông L3 `119.14 GB/s`).
-- Commit/issue liên quan: Commit 7 (`analysis: compute robust statistics and generate speedup/efficiency charts`)
+- Commit/issue liên quan: `0a95583` (`analysis: compute robust statistics and generate speedup/efficiency charts`)
+
+### 8
+- Thời gian: 2026-12-08 16:58 - 17:04 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Biên soạn hướng dẫn tái lập `README.md`, báo cáo kỹ thuật `docs/REPORT.md`, nội dung trình chiếu `docs/SLIDES.md`, và viết script `scripts/export_docs.py` tự động xuất sang định dạng Microsoft Word (`.docx`), PowerPoint (`.pptx`) và HTML trình chiếu.
+- Prompt hoặc tóm tắt prompt: Tổng hợp trung thực toàn bộ số liệu thống kê thực nghiệm đã đo trên máy vào báo cáo và slide; xuất đầy đủ các tệp bàn giao `docs/REPORT.docx` (nhúng 7 biểu đồ PNG), `docs/SLIDES.pptx` (12 trang 16:9 nhúng biểu đồ), `docs/SLIDES_PRESENTATION.html` và `AI_USAGE.docx` kèm kiểm tra cú pháp XML tự động.
+- Kết quả: Hoàn thiện `README.md`, `docs/REPORT.md`, `docs/REPORT.docx`, `docs/SLIDES.md`, `docs/SLIDES.pptx`, `docs/SLIDES_PRESENTATION.html`, `scripts/export_docs.py`, `AI_USAGE.md` và `AI_USAGE.docx`.
+- Phần đã sử dụng: Cấu trúc trình bày báo cáo, bảng tổng hợp số liệu từ `results/summary_*.csv`, nội dung 12 trang slide và công cụ đóng gói chuẩn OpenXML (`.docx`, `.pptx`).
+- Chỉnh sửa: Rà soát từng con số trong bảng của `REPORT.md` và `SLIDES.md` khớp chính xác với tệp `results/summary_scaling.csv`, `results/summary_phases.csv`, `results/summary_compiler_flags.csv`; ghi rõ nguồn và giấy phép CC0 của hàm băm `SplitMix64`.
+- Kiểm chứng: Chạy `python scripts/export_docs.py` kiểm tra tính hợp lệ cú pháp XML (`ElementTree.fromstring`) trên mọi thành phần bên trong tệp `.docx` và `.pptx`, đồng thời chạy lại `build/test_dot_product.exe data` đảm bảo toàn bộ kiểm thử vẫn đạt `[PASS]`.
+- Commit/issue liên quan: Commit 8 (`docs: finalize README, report, slides, DOCX/PPTX exports, and AI_USAGE`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
