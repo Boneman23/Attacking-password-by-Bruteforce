@@ -27,69 +27,8 @@ if (-not (Test-Path $BenchExe)) {
 }
 
 Write-Host "=== [1/4] Collecting Hardware & Compiler Environment Metadata ==="
-$CompilerJson = (& $BenchExe --mode info) -join "`n"
-$EnvScript = @"
-import ctypes, datetime, json, os, platform, sys, winreg
-
-compiler_info = json.loads(r'''$CompilerJson''')
-
-cpu_name = platform.processor()
-cpu_mhz = None
-try:
-    k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0')
-    cpu_name = winreg.QueryValueEx(k, 'ProcessorNameString')[0].strip()
-    cpu_mhz = int(winreg.QueryValueEx(k, '~MHz')[0])
-except Exception:
-    pass
-
-class MEMORYSTATUSEX(ctypes.Structure):
-    _fields_ = [
-        ('dwLength', ctypes.c_ulong),
-        ('dwMemoryLoad', ctypes.c_ulong),
-        ('ullTotalPhys', ctypes.c_ulonglong),
-        ('ullAvailPhys', ctypes.c_ulonglong),
-        ('ullTotalPageFile', ctypes.c_ulonglong),
-        ('ullAvailPageFile', ctypes.c_ulonglong),
-        ('ullTotalVirtual', ctypes.c_ulonglong),
-        ('ullAvailVirtual', ctypes.c_ulonglong),
-        ('ullAvailExtendedVirtual', ctypes.c_ulonglong),
-    ]
-
-mem = MEMORYSTATUSEX()
-mem.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem))
-
-env_data = {
-    "timestamp_local": datetime.datetime.now().astimezone().isoformat(),
-    "cpu_model": cpu_name,
-    "cpu_architecture": "Hybrid x86_64 (6 P-cores + 8 E-cores + 2 LP E-cores = 16 physical cores, 22 logical threads)" if "155H" in cpu_name else platform.machine(),
-    "physical_cores": 16 if "155H" in cpu_name else None,
-    "logical_processors": os.cpu_count(),
-    "base_clock_mhz": cpu_mhz,
-    "ram_total_gib": round(mem.ullTotalPhys / (1024 ** 3), 2),
-    "ram_avail_gib": round(mem.ullAvailPhys / (1024 ** 3), 2),
-    "os": platform.platform(),
-    "python_version": sys.version.split()[0],
-    "compiler": "MSYS2 MinGW-w64 UCRT64 g++ " + compiler_info.get("compiler_version", ""),
-    "compiler_flags_primary": "-std=c++17 -O3 -march=native -fopenmp -static",
-    "compiler_flags_tested": [
-        "-std=c++17 -O0 -fopenmp -static",
-        "-std=c++17 -O2 -fopenmp -static",
-        "-std=c++17 -O3 -march=native -fopenmp -static"
-    ],
-    "openmp_spec": compiler_info.get("openmp_version"),
-    "omp_max_threads": compiler_info.get("omp_max_threads"),
-    "vector_alignment_bytes": compiler_info.get("alignment_bytes"),
-    "precision": "IEEE-754 float64 (double, 8 bytes)"
-}
-
-out_file = os.path.join(r'''$ResultsDir''', 'environment.json')
-with open(out_file, 'w', encoding='utf-8') as f:
-    json.dump(env_data, f, indent=2, ensure_ascii=False)
-print("[OK] Saved environment metadata to", out_file)
-"@
-
-python -c $EnvScript
+python (Join-Path $ScriptDir "collect_env.py") --bench-exe $BenchExe --out (Join-Path $ResultsDir "environment.json")
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $ScalingCsv = Join-Path $ResultsDir "raw_scaling.csv"
 Write-Host "=== [2/4] Running Multi-Scale & Multi-Kernel Scaling Suite (Runs=$Runs, Warmup=$Warmup) ==="

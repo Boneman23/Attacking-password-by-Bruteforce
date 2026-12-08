@@ -57,7 +57,18 @@ Tài liệu này ghi nhận trung thực, đầy đủ quá trình sử dụng c
 - Phần đã sử dụng: Toàn bộ mã nguồn CLI và bộ script tự động hóa thí nghiệm.
 - Chỉnh sửa: Thiết lập ngưỡng an toàn `max_recommended_n` cho các phương án đối chứng chậm (`omp_atomic` chạy tới `N = 10^6`, `omp_false_sharing` và `omp_padded` chạy tới `N = 10^7`) để thu thập đầy đủ bằng chứng thực nghiệm mà không gây treo lâu ở `N = 10^8`.
 - Kiểm chứng: Biên dịch thành công cả 5 tệp thực thi với GCC 16.2.0; chạy kiểm tra `--mode info`, `--mode file` trên dữ liệu mẫu text và trên tệp nhị phân sinh bởi `generate_data.py` (`N = 5000`, sai số tương đối `2.37e-16`).
-- Commit/issue liên quan: Commit 5 (`feat(cli): build benchmark runner, data generator, and experiment scripts`)
+- Commit/issue liên quan: `7e239a8` (`feat(cli): build benchmark runner, data generator, and experiment scripts`)
+
+### 6
+- Thời gian: 2026-12-08 16:50 - 16:52 (UTC+7)
+- Công cụ/mô hình: Google Antigravity IDE (mô hình Gemini)
+- Mục đích: Tách script thu thập thông số phần cứng/phần mềm độc lập (`scripts/collect_env.py`) và chạy thực nghiệm thực tế trên máy để ghi nhận toàn bộ dữ liệu đo thô vào `results/`.
+- Prompt hoặc tóm tắt prompt: Khắc phục lỗi truyền chuỗi nhiều dòng trong `python -c` trên Windows PowerShell 5.1 bằng cách tách thành `scripts/collect_env.py`, chạy trọn bộ 3 nhóm thí nghiệm (Scaling đa quy mô, Tách pha Init/Disk I/O/Compute, So sánh cờ tối ưu `-O0`/`-O2`/`-O3 -march=native`) với 1 lần warm-up và 7 lần đo mỗi cấu hình.
+- Kết quả: Tạo `scripts/collect_env.py`, tệp cấu hình môi trường `results/environment.json` và 3 tệp dữ liệu đo thực tế: `results/raw_scaling.csv` (1,400 dòng đo), `results/raw_phases.csv` (378 dòng đo), `results/raw_compiler_flags.csv` (231 dòng đo).
+- Phần đã sử dụng: Toàn bộ 2,009 bản ghi đo thời gian thực nghiệm thật trên CPU `Intel(R) Core(TM) Ultra 7 155H` (16 nhân / 22 luồng, 31.61 GiB RAM, GCC 16.2.0, OpenMP 5.2).
+- Chỉnh sửa: Chuyển đoạn trích xuất Registry/Memory/Compiler Info sang `scripts/collect_env.py` để chạy tin cậy trên mọi phiên bản PowerShell.
+- Kiểm chứng: Kiểm tra tính toàn vẹn số dòng, không có giá trị NaN, và đối chiếu sai số tương đối cột `rel_error` trong cả 3 tệp CSV đều ở mức `1e-16` đến `1e-13` so với chuẩn cộng bù Kahan.
+- Commit/issue liên quan: Commit 6 (`exp: execute multi-scale benchmark suite and record raw measurements`)
 
 ## Tuyên bố
 Chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
