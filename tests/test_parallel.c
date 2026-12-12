@@ -92,7 +92,7 @@ int main(void)
         {"target_ngoai_khong_gian","0X0", 0, UINT64_MAX, total}, /* 'X' ngoai charset -> not found */
     };
 
-    int thread_options[] = {1, 2, 4};
+    int thread_options[] = {1, 2, 4, 6, 8, 12};
     ScheduleKind schedule_options[] = {SCHEDULE_STATIC, SCHEDULE_DYNAMIC};
 
     for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
