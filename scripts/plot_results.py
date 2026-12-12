@@ -33,6 +33,9 @@ def load_and_validate(csv_path: Path) -> pd.DataFrame:
         "chunk_size", "run_id", "attempts", "elapsed_seconds", "found",
         "found_index", "throughput",
     ]
+    for opt_col in ["init_seconds", "compute_seconds", "io_seconds", "total_seconds"]:
+        if opt_col in df.columns:
+            numeric_cols.append(opt_col)
     for col in numeric_cols:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
@@ -46,7 +49,7 @@ def summarize_metrics(df: pd.DataFrame) -> pd.DataFrame:
         "experiment", "algorithm", "schedule", "charset_size",
         "password_length", "total_candidates", "threads", "chunk_size",
     ]
-    summary = df.groupby(group_cols, as_index=False).agg(
+    agg_spec = dict(
         runs=("run_id", "count"),
         attempts_median=("attempts", "median"),
         time_median=("elapsed_seconds", "median"),
@@ -58,6 +61,18 @@ def summarize_metrics(df: pd.DataFrame) -> pd.DataFrame:
         throughput_median=("throughput_calc", "median"),
         throughput_iqr=("throughput_calc", iqr),
     )
+    for col, prefix in [
+        ("init_seconds", "init"),
+        ("compute_seconds", "compute"),
+        ("io_seconds", "io"),
+        ("total_seconds", "total"),
+    ]:
+        if col in df.columns:
+            agg_spec[f"{prefix}_median"] = (col, "median")
+            agg_spec[f"{prefix}_min"] = (col, "min")
+            agg_spec[f"{prefix}_max"] = (col, "max")
+
+    summary = df.groupby(group_cols, as_index=False).agg(**agg_spec)
 
     seq_df = summary[summary["algorithm"] == "sequential"][
         ["experiment", "charset_size", "password_length", "total_candidates", "time_median"]

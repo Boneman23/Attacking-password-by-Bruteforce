@@ -8,6 +8,21 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _OPENMP
+#  include <omp.h>
+#else
+#  include <time.h>
+#endif
+
+static double main_now_seconds(void) {
+#ifdef _OPENMP
+    return omp_get_wtime();
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+#endif
+}
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
@@ -37,7 +52,8 @@ static int parse_md5_hex(const char *hex, unsigned char out[MD5_DIGEST_LEN]) {
     return 1;
 }
 
-static int execute_mode(const char *mode, const SearchConfig *cfg) {
+static int execute_mode(const char *mode, const SearchConfig *cfg, double init_prep_seconds) {
+    double t_call0 = main_now_seconds();
     Result res;
     if (strcmp(mode, "seq") == 0) {
         res = run_sequential(cfg);
@@ -48,30 +64,48 @@ static int execute_mode(const char *mode, const SearchConfig *cfg) {
     } else {
         return 0;
     }
+    double t_call1 = main_now_seconds();
+    double call_overhead = (t_call1 - t_call0) - res.elapsed_time;
+    if (call_overhead < 0.0) call_overhead = 0.0;
+    double init_sec = init_prep_seconds + call_overhead;
+    double compute_sec = (res.elapsed_time > 0.0) ? res.elapsed_time : 0.0;
 
     char hex[MD5_DIGEST_LEN * 2 + 1];
     md5_to_hex(cfg->target_hash, hex);
 
+    double t_io0 = main_now_seconds();
     if (res.found) {
         char cracked[MAX_PASSWORD_LENGTH + 1];
         if (generate_password(res.found_index, cfg->charset, cfg->password_length, cracked)) {
-            printf("found=%d found_index=%llu password=%s target_hash=%s attempts=%llu elapsed=%.9fs\n",
+            printf("found=%d found_index=%llu password=%s target_hash=%s attempts=%llu init=%.9fs compute=%.9fs\n",
                    res.found,
                    (unsigned long long)res.found_index,
                    cracked,
                    hex,
                    (unsigned long long)res.attempts,
-                   res.elapsed_time);
+                   init_sec,
+                   compute_sec);
+            fflush(stdout);
+            double io_sec = main_now_seconds() - t_io0;
+            if (io_sec < 0.0) io_sec = 0.0;
+            printf("timing_scope: init=%.9fs compute=%.9fs io=%.9fs total=%.9fs\n",
+                   init_sec, compute_sec, io_sec, init_sec + compute_sec + io_sec);
             return 1;
         }
     }
 
-    printf("found=%d found_index=%llu target_hash=%s attempts=%llu elapsed=%.9fs\n",
+    printf("found=%d found_index=%llu target_hash=%s attempts=%llu init=%.9fs compute=%.9fs\n",
            res.found,
            (unsigned long long)res.found_index,
            hex,
            (unsigned long long)res.attempts,
-           res.elapsed_time);
+           init_sec,
+           compute_sec);
+    fflush(stdout);
+    double io_sec = main_now_seconds() - t_io0;
+    if (io_sec < 0.0) io_sec = 0.0;
+    printf("timing_scope: init=%.9fs compute=%.9fs io=%.9fs total=%.9fs\n",
+           init_sec, compute_sec, io_sec, init_sec + compute_sec + io_sec);
     return 1;
 }
 
@@ -104,14 +138,16 @@ int main(int argc, char **argv) {
         int chunk = atoi(argv[6]);
         int length = (int)strlen(target);
 
+        double t_init0 = main_now_seconds();
         SearchConfig cfg;
         cfg.charset = charset;
         password_hash(target, cfg.target_hash);
         cfg.password_length = length;
         cfg.num_threads = threads;
         cfg.chunk_size = chunk;
+        double init_prep = main_now_seconds() - t_init0;
 
-        if (!execute_mode(mode, &cfg)) {
+        if (!execute_mode(mode, &cfg, init_prep)) {
             print_usage(argv[0]);
             return 1;
         }
@@ -130,6 +166,7 @@ int main(int argc, char **argv) {
         int threads = atoi(argv[6]);
         int chunk = atoi(argv[7]);
 
+        double t_init0 = main_now_seconds();
         SearchConfig cfg;
         cfg.charset = charset;
         if (!parse_md5_hex(hex_hash, cfg.target_hash)) {
@@ -139,8 +176,9 @@ int main(int argc, char **argv) {
         cfg.password_length = length;
         cfg.num_threads = threads;
         cfg.chunk_size = chunk;
+        double init_prep = main_now_seconds() - t_init0;
 
-        if (!execute_mode(mode, &cfg)) {
+        if (!execute_mode(mode, &cfg, init_prep)) {
             print_usage(argv[0]);
             return 1;
         }
