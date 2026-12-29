@@ -1,0 +1,22 @@
+{
+  "machine_label": "Laptop 1 (Primary)",
+  "cpu_model": "12th Gen Intel(R) Core(TM) i5-12450HX",
+  "cpu_architecture": "Intel Alder Lake-HX Hybrid x86_64: 4 P-cores (8 HT threads) + 4 E-cores = 8 physical cores, 12 logical processors",
+  "physical_cores": 8,
+  "logical_processors": 12,
+  "base_clock_mhz": 2400,
+  "ram_total_gb": 12,
+  "ram_total_mb": 12064,
+  "gpu": "Not used (CPU-only OpenMP)",
+  "os": "Microsoft Windows 11 Home (Build 26300, 64-bit)",
+  "compiler": "Clang 23.1.4 (llvm-mingw-20261020-ucrt-x86_64)",
+  "c_standard": "C11",
+  "compiler_flags": "-O2 -Wall -Wextra -std=c11 -fopenmp",
+  "openmp_spec": 202011,
+  "openmp_version_human": "OpenMP 5.1 (LLVM libomp)",
+  "threads_tested_exp02": [1, 2, 4, 6, 8, 12],
+  "hash_algorithm": "MD5 (RFC 1321, self-implemented in src/hash.c)",
+  "warmup_runs": 1,
+  "measured_runs_per_config": 5,
+  "analysis_python": "Python 3.13 (pandas, numpy, matplotlib)"
+}

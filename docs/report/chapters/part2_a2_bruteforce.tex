@@ -1,0 +1,434 @@
+\part{Đề tài riêng (A2 — Chủ đề 09):\texorpdfstring{\\}{ }Tấn công mật khẩu Brute Force song song}
+\label{part:a2}
+
+% =====================================================================
+\chapter{Đặt vấn đề và Cơ sở lý thuyết tuần tự (A2)}
+\label{ch:a2-theory}
+
+\section{Đặt vấn đề, mục tiêu và phạm vi học thuật}
+
+Trong các hệ thống xác thực thực tế, mật khẩu người dùng không được lưu ở dạng văn bản rõ (\textit{plaintext}) mà được lưu dưới dạng giá trị băm (\textit{hash}). Do đó, kịch bản tấn công vét cạn (\textit{Brute-force}) đúng bản chất là: cho trước một giá trị băm mục tiêu \texttt{target\_hash = MD5(password)} dài 16~byte (128~bit), một tập ký tự cho phép (\textit{charset}) gồm $C$ ký tự phân biệt và độ dài mật khẩu cố định $L$. Không gian tìm kiếm gồm toàn bộ $N = C^L$ chuỗi độ dài $L$ ghép từ \textit{charset}.
+
+\textbf{Động cơ song song hóa:} Phương pháp tuần tự phải sinh, băm và so khớp từng ứng viên nên độ phức tạp thời gian tăng theo cấp số nhân với $L$: $T = O(L \cdot C^L)$. Tuy nhiên, mỗi ứng viên được kiểm tra hoàn toàn độc lập — không có phụ thuộc dữ liệu giữa hai ứng viên khác nhau. Đây là mẫu hình \textbf{song song dữ liệu (\textit{Data Parallelism})} lý tưởng để triển khai trên kiến trúc bộ nhớ chia sẻ với OpenMP.
+
+\textbf{Mục tiêu kỹ thuật chính:}
+\begin{itemize}
+  \item Biểu diễn toàn bộ không gian tìm kiếm $N = C^L$ bằng chỉ số nguyên không dấu 64-bit $i \in [0, N-1]$ kèm kiểm tra chống tràn \texttt{uint64\_t}.
+  \item Tự cài đặt hàm băm \textbf{MD5 chuẩn RFC~1321}~\cite{rivest1992md5} dùng chung cho cả tuần tự và song song, không phụ thuộc thư viện ngoài.
+  \item Cài đặt phiên bản tuần tự và song song OpenMP theo chế độ \textbf{vét cạn (\textit{exhaustive baseline})}: luôn duyệt đủ $N$ ứng viên (\texttt{attempts = N}) để so sánh tốc độ, Speedup và Efficiency hoàn toàn công bằng giữa các thuật toán và chiến lược lập lịch.
+  \item Đo tách phạm vi thời gian: khởi tạo ($T_{\text{init}}$), tính toán ($T_{\text{compute}}$), nhập/xuất ($T_{\text{I/O}}$) và tổng ($T_{\text{total}}$).
+  \item Đánh giá qua 3 kích thước dữ liệu ($10^6, 10^7, 10^8$), nhiều mức luồng và đối chứng trên 02 nền tảng CPU/compiler khác nhau.
+\end{itemize}
+
+\begin{ethicsbox}
+  \textbf{\color{hustred}Giới hạn học thuật:} Dự án chỉ mô phỏng cục bộ trên dữ liệu giả lập do nhóm tự tạo. Chương trình không thực hiện \textit{dictionary attack}, không kết nối tới dịch vụ xác thực thật và không thu thập mật khẩu bên ngoài.
+\end{ethicsbox}
+
+\section{Mô hình không gian tìm kiếm và ánh xạ cơ số \texorpdfstring{$C$}{C}}
+
+Với tập ký tự \textit{charset} kích thước $C = |\textit{charset}|$ và độ dài cố định $L$ ($1 \le L \le 64$), tổng số ứng viên là:
+\begin{equation}
+  N = C^L.
+\end{equation}
+
+Mỗi ứng viên được gán duy nhất một chỉ số nguyên $i \in [0, N-1]$ theo thứ tự \textbf{cơ số $C$}, quy ước \textbf{ký tự cuối thay đổi nhanh nhất}. Ví dụ với \texttt{charset = "0123456789"} ($C=10$) và $L=3$ ($N=1000$): $0 \mapsto \texttt{"000"}$, $7 \mapsto \texttt{"007"}$, $42 \mapsto \texttt{"042"}$, $999 \mapsto \texttt{"999"}$.
+
+\begin{itemize}
+  \item \textbf{Chống tràn trong \texttt{calculate\_search\_space}:} Trước mỗi phép nhân \texttt{result *= base}, hàm luôn kiểm tra trước điều kiện $\texttt{result} > \lfloor \texttt{UINT64\_MAX} / \texttt{base} \rfloor$. Khi đó, $62^{10} = 839{,}299{,}365{,}868{,}340{,}224$ được chấp nhận, còn $62^{11}$ vượt \texttt{UINT64\_MAX} sẽ bị từ chối thay vì âm thầm tràn số.
+  \item \textbf{Phát hiện ngoài miền không cần tính $C^L$ trong \texttt{generate\_password}:} Rút lần lượt $L$ chữ số cơ số $C$ từ phải sang trái (\texttt{out[pos] = charset[idx \% C];} \texttt{idx /= C}). Sau $L$ bước, nếu $\texttt{idx} \neq 0$ thì chắc chắn $i \ge C^L$ (nằm ngoài không gian).
+\end{itemize}
+
+\section{Hàm băm MD5 và phân tích độ phức tạp tuần tự}
+
+Cả hai module tuần tự và song song dùng chung hàm \texttt{password\_hash(candidate, digest)} tại \texttt{src/hash.c} theo chuẩn RFC~1321 (4 vòng biến đổi phi tuyến, 64 phép lặp trên khối 512-bit, đầu ra digest 16~byte). Điều kiện tìm thấy là:
+\begin{equation}
+  \texttt{memcmp}(\text{MD5}(\text{candidate}(i)),\ \texttt{target\_hash},\ 16) = 0.
+\end{equation}
+
+Thiết kế cô lập hàm băm trong một module duy nhất (\texttt{hash.h/.c}) giúp có thể nâng cấp sang SHA-256 mà không phải sửa logic vòng lặp tìm kiếm.
+
+\begin{keybox}[Độ phức tạp thuật toán tuần tự (\texttt{run\_sequential})]
+  Với mỗi ứng viên $i \in [0, C^L - 1]$: sinh chuỗi mất $O(L)$, tính MD5 mất $O(L)$ và so khớp 16~byte mất $O(1)$.
+  \begin{itemize}
+    \item \textbf{Thời gian:} $T_{\text{seq}}(C, L) = O(L \cdot C^L)$ (luôn đúng bằng $N = C^L$ phép thử ở chế độ \textit{exhaustive}).
+    \item \textbf{Bộ nhớ phụ:} Chỉ gồm mảng \texttt{candidate[65]} và \texttt{digest[16]}, tức $O(L)$, hoàn toàn không cấp phát theo $N$.
+  \end{itemize}
+\end{keybox}
+
+% =====================================================================
+\chapter{Thiết kế song song PCAM và Kiến trúc hệ thống (A2)}
+\label{ch:a2-pcam}
+
+\section{Thiết kế bốn bước theo quy trình PCAM}
+
+\begin{enumerate}
+  \item \textbf{Partitioning (Phân hoạch):} Phân rã không gian tìm kiếm $N = C^L$ thành $N$ tác vụ hạt mịn độc lập theo chỉ số $i \in [0, N-1]$. Mỗi tác vụ gồm đúng 3 bước: sinh chuỗi $\rightarrow$ băm MD5 $\rightarrow$ so khớp 16~byte. Vì mọi chuỗi cùng độ dài $L$, khối lượng công việc của các tác vụ đồng nhất gần như tuyệt đối.
+
+  \item \textbf{Communication (Truyền thông):} Các tham số cấu hình (\texttt{charset}, \texttt{target\_hash}, $L$, \texttt{total}) là dữ liệu \textbf{chỉ đọc (\texttt{shared read-only})}, không có giao tiếp giữa hai tác vụ $i \neq j$. Cuối vùng song song chỉ thực hiện hai phép rút gọn tập thể: \texttt{reduction(+:attempts)} và \texttt{reduction(min:found\_index)}.
+
+  \item \textbf{Agglomeration (Tích tụ):} Gom nhiều chỉ số liên tiếp thành các khối (\textit{chunk}) nhằm giảm chi phí đồng bộ hàng đợi công việc. Hỗ trợ hai cơ chế:
+  \begin{itemize}
+    \item \texttt{static}: chia đều trước $N$ ứng viên thành $P$ khối liên tiếp ($\approx N/P$ mỗi luồng).
+    \item \texttt{dynamic(chunk\_size)}: cấp phát động từng khối kích thước $\text{chunk\_size} \in \{1, 16, 64, 256\}$.
+  \end{itemize}
+  Vùng đệm \texttt{candidate[65]} và \texttt{digest[16]} cấp phát cục bộ trên stack của từng luồng để loại bỏ hoàn toàn \textit{False Sharing}.
+
+  \item \textbf{Mapping (Ánh xạ):} Ánh xạ lên $P$ luồng OpenMP qua \texttt{num\_threads(P)} trên hai kiến trúc CPU lai: Máy~1 ($P \in \{1, 2, 4, 6, 8, 12\}$ trên 4P+4E) và Máy~2 ($P \in \{1, 2, 4, 8, 16, 22\}$ trên 6P+8E+2LP-E).
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    src/.style={rectangle, rounded corners=3pt, draw=hustnavy, fill=hustnavy!8, minimum width=2.8cm, minimum height=0.85cm, font=\small\bfseries, align=center},
+    thd/.style={rectangle, rounded corners=3pt, draw=hustteal, fill=hustteal!8, minimum width=3.1cm, minimum height=1.2cm, font=\footnotesize, align=center},
+    red/.style={rectangle, rounded corners=3pt, draw=hustred, fill=hustred!8, minimum width=3.6cm, minimum height=1.0cm, font=\footnotesize\bfseries, align=center},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=hustnavy}
+  ]
+    \node[src] (cfg) {\texttt{SearchConfig}\\(\texttt{charset, target\_hash, L})};
+    \node[src, below=0.6cm of cfg] (rng) {Miền chỉ số $[0, N-1]$\\(\texttt{schedule(runtime)})};
+
+    \node[thd, below left=0.85cm and 1.1cm of rng] (t0) {\textbf{Thread 0}\\\texttt{candidate[65], digest[16]}\\$a_0\mathrel{+}=1,\ f_0 = \min$};
+    \node[thd, below=0.85cm of rng] (t1) {\textbf{Thread 1}\\\texttt{candidate[65], digest[16]}\\$a_1\mathrel{+}=1,\ f_1 = \min$};
+    \node[thd, below right=0.85cm and 1.1cm of rng] (tp) {\textbf{Thread $P-1$}\\\texttt{candidate[65], digest[16]}\\$a_{P-1}\mathrel{+}=1,\ f_{P-1} = \min$};
+
+    \node[red, below=0.9cm of t1] (res) {\texttt{reduction(+:attempts)}\\ \texttt{reduction(min:found\_index)}};
+
+    \draw[arr] (cfg) -- (rng);
+    \draw[arr] (rng.south) -- (t0.north);
+    \draw[arr] (rng.south) -- (t1.north);
+    \draw[arr] (rng.south) -- (tp.north);
+    \draw[arr] (t0.south) -- (res.west);
+    \draw[arr] (t1.south) -- (res.north);
+    \draw[arr] (tp.south) -- (res.east);
+  \end{tikzpicture}
+  \caption{Mô hình thực thi song song OpenMP và tổng hợp kết quả bằng \texttt{reduction} (A2).}
+  \label{fig:a2-arch}
+\end{figure}
+
+\section{Kiến trúc module và hợp đồng giao diện API}
+
+Chương trình được chia thành 6 module độc lập kết nối qua hợp đồng kiểu dữ liệu duy nhất tại \texttt{include/common.h}:
+
+\begin{table}[H]
+  \centering
+  \caption{Phân chia module và trách nhiệm trong dự án A2}
+  \label{tab:a2-modules}
+  \small
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabularx}{\textwidth}{L{3.5cm} L{4.2cm} Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Tệp header / mã nguồn} & \textbf{Hàm / Kiểu chính} & \textbf{Vai trò} \\
+    \midrule
+    \texttt{common.h} & \texttt{ScheduleKind}, \texttt{SearchConfig}, \texttt{Result} & Hợp đồng dữ liệu dùng chung; chứa \texttt{target\_hash[16]} \\
+    \texttt{generator.h/.c} & \texttt{calculate\_search\_space}, \texttt{generate\_password} & Tính $C^L$ chống tràn và ánh xạ cơ số $C$ \\
+    \texttt{hash.h/.c} & \texttt{password\_hash}, \texttt{md5\_to\_hex} & Tự cài đặt MD5 theo RFC~1321 (16~byte digest) \\
+    \texttt{sequential.h/.c} & \texttt{run\_sequential} & Baseline tuần tự vét cạn $[0, N-1]$ \\
+    \texttt{parallel.h/.c} & \texttt{run\_parallel} & Song song hóa OpenMP (\texttt{static}/\texttt{dynamic}) \\
+    \texttt{benchmark.h/.c}, \texttt{main.c} & \texttt{run\_benchmark}, \texttt{export\_result} & CLI (\texttt{benchmark}, \texttt{run}, \texttt{run-hash}), tách pha đo \& xuất CSV \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Quy ước báo lỗi thống nhất: lỗi cấu hình (con trỏ \texttt{NULL}, \textit{charset} rỗng/trùng ký tự, $L \notin [1,64]$, tràn \texttt{uint64\_t}, \texttt{num\_threads} $\le 0$) luôn trả về \texttt{attempts = 0}, phân biệt rạch ròi với trường hợp mật khẩu nằm ngoài \textit{charset} (\texttt{attempts = N, found = 0, found\_index = UINT64\_MAX}).
+
+% =====================================================================
+\chapter{Cài đặt OpenMP, Đồng bộ hóa và Kiểm thử (A2)}
+\label{ch:a2-impl}
+
+\section{Hiện thực cốt lõi và xử lý Race Condition}
+
+Hai hàm cốt lõi của hệ thống là \texttt{generate\_password} (Listing~\ref{lst:gen}) và \texttt{run\_parallel} (Listing~\ref{lst:par}). Trong \texttt{run\_parallel}, lệnh \texttt{omp\_set\_schedule()} được gọi trước vùng song song để cấu hình kiểu lịch (\texttt{omp\_sched\_static} hoặc \texttt{omp\_sched\_dynamic}) cùng \texttt{chunk\_size} cho mệnh đề \texttt{schedule(runtime)}.
+
+\begin{lstlisting}[caption={Ánh xạ chỉ số cơ số $C$ chống tràn trong \texttt{src/generator.c}}, label={lst:gen}]
+int generate_password(uint64_t index, const char *charset,
+                      int password_length, char *out) {
+    if (!charset || !out || password_length < 1 ||
+        password_length > MAX_PASSWORD_LENGTH) return 0;
+    size_t charset_size = strlen(charset);
+    if (charset_size < 1) return 0;
+
+    uint64_t base = (uint64_t)charset_size, idx = index;
+    out[password_length] = '\0';
+    for (int pos = password_length - 1; pos >= 0; pos--) {
+        out[pos] = charset[idx % base];
+        idx /= base;
+    }
+    return (idx == 0); /* idx != 0 => index >= C^L (ngoai mien) */
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Vòng lặp brute-force song song với OpenMP trong \texttt{src/parallel.c}}, label={lst:par}]
+omp_set_schedule(schedule == SCHEDULE_DYNAMIC ? omp_sched_dynamic : omp_sched_static,
+                 chunk);
+uint64_t attempts = 0;
+uint64_t found_index = UINT64_MAX;
+double start_time = omp_get_wtime();
+
+#pragma omp parallel for schedule(runtime) \
+    num_threads(config->num_threads) \
+    reduction(+:attempts) reduction(min:found_index)
+for (uint64_t index = 0; index < total; index++) {
+    char candidate[MAX_PASSWORD_LENGTH + 1]; /* private theo stack tung luong */
+    unsigned char digest[MD5_DIGEST_LEN];
+    if (generate_password(index, charset, password_length, candidate)) {
+        attempts++;
+        password_hash(candidate, digest);
+        if (memcmp(digest, config->target_hash, MD5_DIGEST_LEN) == 0) {
+            if (index < found_index) found_index = index;
+        }
+    }
+}
+double end_time = omp_get_wtime();
+\end{lstlisting}
+
+\begin{table}[H]
+  \centering
+  \caption{Phân loại phạm vi biến và cơ chế phòng chống Race Condition trong \texttt{run\_parallel}}
+  \label{tab:a2-vars}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{L{3.7cm} L{2.7cm} Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Biến / Vùng nhớ} & \textbf{Phạm vi OpenMP} & \textbf{Lý do an toàn đa luồng} \\
+    \midrule
+    \texttt{charset}, \texttt{target\_hash}, \texttt{password\_length}, \texttt{total} & \texttt{shared} (chỉ đọc) & Không luồng nào ghi thay đổi trong vùng song song \\
+    \texttt{index} & \texttt{private} (ngầm định) & Mỗi iteration có chỉ số riêng do OpenMP phân vùng \\
+    \texttt{candidate[65]}, \texttt{digest[16]} & \texttt{private} (cục bộ vòng lặp) & Cấp phát riêng trên stack mỗi luồng, không chia sẻ cache line \\
+    \texttt{attempts} & \texttt{reduction(+)} & Ngăn lỗi mất lượt đếm (\textit{lost update}) khi nhiều luồng cùng tăng \\
+    \texttt{found\_index} & \texttt{reduction(min)} & Khởi tạo \texttt{UINT64\_MAX}, gộp lấy chỉ số khớp nhỏ nhất mà không cần \texttt{critical}/\texttt{atomic} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Phương pháp đo thời gian tách phạm vi}
+
+Trong \texttt{src/benchmark.c} và \texttt{src/main.c}, bộ đếm độ phân giải cao \texttt{omp\_get\_wtime()} được dùng để tách thời gian mỗi lần chạy thành 4 thành phần:
+\begin{equation}
+  T_{\text{total}} = T_{\text{init}} + T_{\text{compute}} + T_{\text{I/O}},
+\end{equation}
+trong đó: $T_{\text{init}}$ đo khởi tạo \texttt{SearchConfig}, băm mật khẩu mục tiêu, kiểm tra cấu hình và chi phí gọi hàm; $T_{\text{compute}}$ đo vùng thực thi brute-force (bao gồm chi phí tạo/join nhóm luồng OpenMP và \texttt{reduction}); $T_{\text{I/O}}$ đo mở tệp, định dạng dòng, ghi/flush CSV và đóng tệp.
+
+\section{Kiểm thử đơn vị và xác nhận tính đúng đắn}
+
+Cả ba bộ kiểm thử được biên dịch với cờ nghiêm ngặt \texttt{-O2 -Wall -Wextra -std=c11 -fopenmp} (không có cảnh báo biên dịch) và đạt \textbf{89/89 ca PASS} (Bảng~\ref{tab:a2-tests}).
+
+\begin{table}[H]
+  \centering
+  \caption{Tổng hợp kết quả kiểm thử đơn vị (A2)}
+  \label{tab:a2-tests}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{L{3.0cm} C{2.1cm} Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Bộ kiểm thử} & \textbf{Kết quả} & \textbf{Các nhóm ca kiểm thử chính} \\
+    \midrule
+    \texttt{test\_generator.c} & \textbf{24 PASS / 0 FAIL} & Tính đúng $10^3, 2^{10}, 1^5, 62^{10}$; phát hiện tràn $62^{11}$; ánh xạ \texttt{"000","007","042","999"}; phát hiện \texttt{index >= C\^{}L}; duyệt đủ \texttt{abc\^{}2}; tham số NULL/sai. \\
+    \texttt{test\_sequential.c} & \textbf{14 PASS / 0 FAIL} & Vector chuẩn RFC~1321 (\texttt{MD5("abc")}, \texttt{MD5("")}); tìm ở đầu/giữa/cuối (\texttt{"000","042","999"}); mật khẩu ngoài charset (\texttt{"00a"} $\rightarrow$ \texttt{attempts=1000, found=0}); cấu hình lỗi $\rightarrow$ \texttt{attempts=0}. \\
+    \texttt{test\_parallel.c} & \textbf{51 PASS / 0 FAIL} & Đối chiếu 100\% kết quả với tuần tự ở đầu/giữa/cuối/ngoài không gian trên \textbf{6 mức luồng} ($1,2,4,6,8,12$) $\times$ \textbf{2 lịch} (\texttt{static}, \texttt{dynamic}) + kiểm tra lỗi cấu hình. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+\chapter{Thực nghiệm, Phân tích và Đối chứng đa nền tảng (A2)}
+\label{ch:a2-exp}
+
+\section{Môi trường và phương pháp thực nghiệm}
+
+Để đánh giá khách quan cả ảnh hưởng của kiến trúc CPU lai lẫn cài đặt thư viện OpenMP runtime, đề tài A2 được chạy nguyên vẹn trên \textbf{02 máy tính khác nhau} với cùng bộ tham số (\texttt{charset="0123456789"}, \textbf{1 warm-up + 5 lần đo chính thức}/cấu hình, tổng cộng 90 bản ghi đo thô trên mỗi máy).
+
+\begin{table}[H]
+  \centering
+  \caption{Thông số hai môi trường thực nghiệm đối chứng (A2)}
+  \label{tab:a2-envs}
+  \small
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabularx}{\textwidth}{L{3.1cm} Y Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Thành phần} & \textbf{Máy 1 — Chính (\texttt{results/})} & \textbf{Máy 2 — Đối chứng (\texttt{results/laptop2/})} \\
+    \midrule
+    CPU & Intel Core i5-12450HX (Alder Lake-HX: 4P+4E = \textbf{8 nhân / 12 luồng}, base 2.40~GHz) & Intel Core Ultra 7 155H (Meteor Lake: 6P+8E+2LP-E = \textbf{16 nhân / 22 luồng}, base 3.00~GHz) \\
+    RAM / HĐH & 12~GB / Windows 11 Build 26300 (64-bit) & 31.61~GiB LPDDR5x / Windows 11 Build 26300 (64-bit) \\
+    Compiler \& cờ & Clang 23.1.4 (\texttt{llvm-mingw}), \texttt{-O2 -Wall -Wextra -std=c11 -fopenmp} & MSYS2 MinGW-w64 UCRT64 GCC 16.2.0, \texttt{-O2 -Wall -Wextra -std=c11 -fopenmp} \\
+    OpenMP Runtime & OpenMP 5.1 (\texttt{202011}, \textbf{LLVM \texttt{libomp}}) & OpenMP 5.2 (\texttt{202111}, \textbf{GNU \texttt{libgomp}}) \\
+    Mức luồng EXP-02 & $P \in \{1, 2, 4, 6, 8, 12\}$ & $P \in \{1, 2, 4, 8, 16, 22\}$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{EXP-01: Ảnh hưởng của quy mô dữ liệu và tách phạm vi thời gian}
+
+Bảng~\ref{tab:a2-exp01} và Hình~\ref{fig:a2-exp01} trình bày kết quả EXP-01 trên Máy~1 khi tăng quy mô $N = 10^6, 10^7, 10^8$ ($L = 6, 7, 8$), so sánh tuần tự (1T) và song song \texttt{static} (4T).
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả EXP-01 trên Máy 1 — Thời gian, tách pha và Speedup ($P=4$, \texttt{static})}
+  \label{tab:a2-exp01}
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabular}{C{1.25cm} L{1.15cm} R{0.98cm} C{2.15cm} R{0.8cm} R{0.8cm} R{0.82cm} R{0.82cm} R{0.88cm} R{0.88cm} R{0.88cm}}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{$N$ ($L$)} & \textbf{Bản} & \textbf{Med (s)} & \textbf{Min--Max (s)} & \textbf{IQR (s)} & \textbf{Std (s)} & \textbf{$T_{\text{init}}$ (µs)} & \textbf{$T_{\text{I/O}}$ (µs)} & \textbf{M/s} & \textbf{$S_P$} & \textbf{$E_P$} \\
+    \midrule
+    $10^6$ (6) & Seq 1T & 0.2304 & 0.2149--0.2539 & 0.0178 & 0.0155 & 2.0 & 357.0 & 4.34 & 1.00$\times$ & 100.0\% \\
+    $10^6$ (6) & Par 4T & 0.0568 & 0.0560--0.0587 & 0.0021 & 0.0013 & 4.0 & 234.0 & 17.61 & \textbf{4.06$\times$} & 101.4\% \\
+    \midrule
+    $10^7$ (7) & Seq 1T & 2.3095 & 2.2706--2.3445 & 0.0305 & 0.0284 & 2.0 & 271.0 & 4.33 & 1.00$\times$ & 100.0\% \\
+    $10^7$ (7) & Par 4T & 0.5821 & 0.5760--0.6009 & 0.0135 & 0.0104 & 4.0 & 304.0 & 17.18 & \textbf{3.97$\times$} & 99.2\% \\
+    \midrule
+    $10^8$ (8) & Seq 1T & 23.5823 & 23.0308--23.7080 & 0.0460 & 0.2684 & 2.0 & 292.0 & 4.24 & 1.00$\times$ & 100.0\% \\
+    $10^8$ (8) & Par 4T & 5.6963 & 5.6788--5.7454 & 0.0265 & 0.0265 & 3.0 & 293.0 & 17.56 & \textbf{4.14$\times$} & 103.5\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{exp01_time_vs_N.png}
+  \caption{EXP-01: Thời gian thực thi trung vị theo quy mô $N$ trên thang log--log (Máy 1).}
+  \label{fig:a2-exp01}
+\end{figure}
+
+Thời gian tăng đúng tuyến tính theo $N$ (mỗi lần tăng $L$ thêm 1, thời gian nhân $\sim 10$). Về tách phạm vi: $T_{\text{init}}$ chỉ cỡ $2\text{--}4\ \mu$s và $T_{\text{I/O}}$ cỡ $234\text{--}357\ \mu$s. Ở $N=10^6$ (4T), $T_{\text{I/O}}$ chiếm $0.41\%$ tổng thời gian; ở $N=10^8$, $T_{\text{compute}}$ chiếm hơn $99.99\%$ tổng thời gian.
+
+\section{EXP-02: Mở rộng theo số luồng (\texorpdfstring{$N = 10^8$}{N = 10^8}, Máy 1)}
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả EXP-02 trên Máy 1 ($N=10^8$, \texttt{static}, 5 lần đo/cấu hình)}
+  \label{tab:a2-exp02}
+  \scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabular}{L{2.25cm} R{1.15cm} R{2.05cm} R{0.95cm} R{0.95cm} R{1.05cm} R{0.95cm} R{1.0cm} R{0.95cm}}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Cấu hình} & \textbf{Med (s)} & \textbf{Min--Max (s)} & \textbf{IQR (s)} & \textbf{Std (s)} & \textbf{M/s} & \textbf{$S_P$} & \textbf{$E_P$} & \textbf{$S_{\text{rel}}$} \\
+    \midrule
+    Sequential (1T) & 22.1900 & 16.2357--23.8108 & 5.2762 & 3.3817 & 4.51 & 1.00$\times$ & 100.0\% & --- \\
+    Static ($P=1$) & 23.3619 & 16.9552--23.8893 & 3.4788 & 3.0167 & 4.28 & 0.95$\times$ & 95.0\% & 1.00$\times$ \\
+    Static ($P=2$) & 11.3881 & 10.8915--11.5851 & 0.2284 & 0.2798 & 8.78 & 1.95$\times$ & 97.4\% & 2.05$\times$ \\
+    Static ($P=4$) & 5.6850 & 5.4179--5.8157 & 0.0690 & 0.1456 & 17.59 & 3.90$\times$ & \textbf{97.6\%} & 4.11$\times$ \\
+    Static ($P=6$) & 3.7949 & 3.7710--4.0672 & 0.0435 & 0.1249 & 26.35 & 5.85$\times$ & 97.5\% & 6.16$\times$ \\
+    Static ($P=8$) & 2.9371 & 2.9157--3.0919 & 0.1064 & 0.0780 & 34.05 & 7.56$\times$ & 94.4\% & 7.95$\times$ \\
+    Static ($P=12$) & \textbf{2.3416} & 2.1253--2.4414 & \textbf{0.0135} & 0.1159 & \textbf{42.71} & \textbf{9.48$\times$} & 79.0\% & \textbf{9.98$\times$} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{exp02_time_vs_threads.png}
+    \caption{Thời gian trung vị theo $P$}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{exp02_speedup_vs_threads.png}
+    \caption{Hệ số tăng tốc Speedup}
+  \end{subfigure}
+  \vspace{6pt}
+  \begin{subfigure}[b]{0.66\textwidth}
+    \includegraphics[width=\textwidth]{exp02_efficiency_vs_threads.png}
+    \caption{Hiệu suất song song Efficiency (\%)}
+  \end{subfigure}
+  \caption{EXP-02: Đánh giá khả năng mở rộng theo số luồng trên Máy 1 ($N = 10^8$, \texttt{static}).}
+  \label{fig:a2-exp02}
+\end{figure}
+
+\textbf{Phân tích:}
+\begin{itemize}
+  \item \textbf{Dải $P = 1 \to 6$:} Efficiency duy trì rất cao ($95.0\% \text{--} 97.6\%$) nhờ bản chất song song dữ liệu hoàn toàn độc lập và kích thước $N=10^8$ đủ lớn để che lấp chi phí khởi tạo OpenMP. Ở $P=1$, overhead tạo nhóm luồng làm thời gian chậm hơn tuần tự khoảng $5\%$.
+  \item \textbf{Mốc 8 nhân vật lý và 12 luồng logic:} Tại $P=8$ (4 P-core + 4 E-core), $E_8$ giảm nhẹ còn $94.4\%$ ($S_8 = 7.56\times$). Khi lên $P=12$ (khai thác thêm Hyper-Threading trên 4 P-core), thời gian tiếp tục giảm từ $2.937\text{ s}$ xuống \textbf{2.342~s} (\textbf{42.71 triệu ứng viên/s}, $S_{12} = \mathbf{9.48\times}$, $S_{\text{rel}} = T_{P1}/T_{12} = 9.98\times$), còn $E_{12} = 79.0\%$ do các luồng SMT dùng chung đơn vị thực thi vật lý.
+  \item \textbf{Độ phân tán:} Ở 1 luồng (\texttt{Seq} và $P=1$), IQR lớn ($5.28\text{ s}$ và $3.48\text{ s}$) do Windows Scheduler luân chuyển tiến trình giữa P-core/E-core và dao động Turbo Boost; khi $P \ge 4$, IQR ổn định ở mức rất nhỏ ($0.014\text{ s}$ ở $P=12$).
+\end{itemize}
+
+\section{EXP-03: So sánh Static và Dynamic Scheduling (\texorpdfstring{$N=10^8, P=4$}{N = 10^8, P = 4})}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{exp03_static_vs_dynamic.png}
+  \caption{EXP-03: So sánh thời gian trung vị giữa \texttt{static} và \texttt{dynamic} với \texttt{chunk\_size} $\in \{1, 16, 64, 256\}$ (Máy 1).}
+  \label{fig:a2-exp03}
+\end{figure}
+
+Trên Máy~1 (Bảng~\ref{tab:a2-compare-exp03}), \texttt{dynamic(chunk=1)} chậm hơn \textbf{24.7\%} so với \texttt{static} ($5.835\text{ s}$ vs. $4.681\text{ s}$) do chi phí đồng bộ lấy công việc $10^8$ lần từ hàng đợi chung. Khi tăng \texttt{chunk\_size} lên $16, 64, 256$, chi phí điều phối giảm $16\text{--}256$ lần, giúp thời gian hạ xuống \textbf{4.496~s} (\texttt{chunk=256}, IQR $= 0.0189\text{ s}$).
+
+\section{Đối chứng đa nền tảng: Máy 1 (Clang/libomp) vs. Máy 2 (GCC/libgomp)}
+
+Bảng~\ref{tab:a2-compare-exp02}, Bảng~\ref{tab:a2-compare-exp03} và hai biểu đồ Hình~\ref{fig:cmp-exp02}--\ref{fig:cmp-exp03} đối chiếu trực tiếp dữ liệu đo thật giữa hai máy tính.
+
+\begin{table}[H]
+  \centering
+  \caption{Đối chứng EXP-02 ($N=10^8$, \texttt{static}) giữa Máy 1 và Máy 2}
+  \label{tab:a2-compare-exp02}
+  \small
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabular}{C{1.4cm} R{1.6cm} R{1.2cm} R{1.3cm} R{1.6cm} R{1.2cm} R{1.3cm} R{1.4cm}}
+    \toprule
+    \rowcolor{hustnavy!10}
+    & \multicolumn{3}{c}{\textbf{Máy 1 (i5-12450HX, Clang/libomp)}} & \multicolumn{4}{c}{\textbf{Máy 2 (Ultra 7 155H, GCC/libgomp)}} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-8}
+    \rowcolor{hustnavy!5}
+    \textbf{Cấu hình} & \textbf{Med (s)} & \textbf{$S_P$} & \textbf{$E_P$} & \textbf{Med (s)} & \textbf{$S_P$} & \textbf{$E_P$} & \textbf{M/s} \\
+    \midrule
+    Seq (1T) & 22.190 & 1.00$\times$ & 100.0\% & 16.548 & 1.00$\times$ & 100.0\% & 6.04 \\
+    $P=1$ & 23.362 & 0.95$\times$ & 95.0\% & 15.952 & 1.04$\times$ & 103.7\% & 6.27 \\
+    $P=2$ & 11.388 & 1.95$\times$ & 97.4\% & 7.779 & 2.13$\times$ & 106.4\% & 12.86 \\
+    $P=4$ & 5.685 & 3.90$\times$ & 97.6\% & 4.911 & 3.37$\times$ & 84.2\% & 20.36 \\
+    $P=6$ & 3.795 & 5.85$\times$ & 97.5\% & --- & --- & --- & --- \\
+    $P=8$ & 2.937 & 7.56$\times$ & 94.4\% & 3.271 & 5.06$\times$ & 63.2\% & 30.57 \\
+    $P=12$ & \textbf{2.342} & \textbf{9.48$\times$} & \textbf{79.0\%} & --- & --- & --- & --- \\
+    $P=16$ & --- & --- & --- & 2.782 & 5.95$\times$ & 37.2\% & 35.95 \\
+    $P=22$ & --- & --- & --- & \textbf{2.299} & \textbf{7.20$\times$} & \textbf{32.7\%} & \textbf{43.50} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Đối chứng EXP-03 ($N=10^8, P=4$) giữa Máy 1 và Máy 2}
+  \label{tab:a2-compare-exp03}
+  \small
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabular}{L{3.1cm} R{1.65cm} R{1.5cm} R{1.65cm} R{1.5cm} R{2.1cm}}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Lịch chạy} & \textbf{M1 Med (s)} & \textbf{M1 (M/s)} & \textbf{M2 Med (s)} & \textbf{M2 (M/s)} & \textbf{Chậm hơn \texttt{static}} \\
+    \midrule
+    \texttt{static} & 4.681 & 21.36 & 5.204 & 19.22 & Mốc tham chiếu \\
+    \texttt{dynamic (chunk=1)} & 5.835 & 17.14 & \textbf{23.935} & \textbf{4.18} & M1: $+24.7\%$\newline M2: \textbf{$+359.9\%$} \\
+    \texttt{dynamic (chunk=16)} & 4.627 & 21.61 & 6.036 & 16.57 & M1: $-1.1\%$\newline M2: $+16.0\%$ \\
+    \texttt{dynamic (chunk=64)} & 4.562 & 21.92 & 5.012 & 19.95 & M1: $-2.5\%$\newline M2: $-3.7\%$ \\
+    \texttt{dynamic (chunk=256)} & \textbf{4.496} & \textbf{22.24} & \textbf{5.003} & \textbf{19.99} & M1: $-4.0\%$\newline M2: $-3.9\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{compare_exp02_laptop1_vs_laptop2.png}
+  \caption{So sánh Speedup và Efficiency (EXP-02, $N=10^8$) giữa Máy 1 và Máy 2.}
+  \label{fig:cmp-exp02}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{compare_exp03_laptop1_vs_laptop2.png}
+  \caption{So sánh EXP-03 (\texttt{static} vs \texttt{dynamic}) giữa LLVM \texttt{libomp} (Máy 1) và GNU \texttt{libgomp} (Máy 2).}
+  \label{fig:cmp-exp03}
+\end{figure}
+
+\vspace{-6pt}
+\textbf{Ba phát hiện khoa học quan trọng từ đối chứng đa nền tảng:}
+\begin{enumerate}[itemsep=1pt,topsep=2pt]
+  \item \textbf{Hiệu năng đơn luồng và tối ưu trình biên dịch:} Máy~2 (Meteor Lake + GCC 16.2) nhanh hơn Máy~1 (Alder Lake-HX + Clang 23.1.4) khoảng \textbf{34\%} ở chế độ tuần tự ($16.548\text{ s}$ vs. $22.190\text{ s}$), nhờ xung nhịp turbo đơn nhân cao hơn và sinh mã tối ưu vòng lặp MD5 khác biệt giữa GCC/Clang.
+  \item \textbf{Độ mở rộng trên kiến trúc CPU lai 2 tầng vs. 3 tầng:} Dù thông lượng đỉnh gần ngang nhau ($43.50$ vs. $42.71\text{ M/s}$), Máy~1 (4P+4E, 12T) giữ được hiệu suất tới \textbf{79.0\%} ($S_{12} = 9.48\times$), còn Máy~2 (6P+8E+2LP-E, 22T) giảm xuống \textbf{32.7\%} ($S_{22} = 7.20\times$). Nguyên nhân gồm trần công suất nhiệt (TDP) trên ultrabook, sự chênh lệch xung nhịp lớn giữa 3 tầng nhân P/E/LP-E và giới hạn giảm xung khi toàn bộ 22 luồng chạy tải nặng.
+  \item \textbf{Ảnh hưởng kịch tính của OpenMP Runtime ở \texttt{dynamic(chunk=1)}:} Trên Máy~2 dùng \textbf{GNU \texttt{libgomp}}, \texttt{dynamic(chunk=1)} vọt lên \textbf{23.935~s} — \textit{chậm hơn cả chạy tuần tự 1 luồng} ($16.548\text{ s}$) và chậm gấp \textbf{4.6 lần} so với \texttt{static}! Ngược lại trên Máy~1 dùng \textbf{LLVM \texttt{libomp}}, mức suy giảm chỉ là $+24.7\%$ ($5.835\text{ s}$). Điều này chứng minh chi phí đồng bộ hàng đợi công việc ở cấp độ hạt mịn 1 iteration phụ thuộc rất mạnh vào cơ chế lock/atomic của thư viện OpenMP; chỉ khi tăng \texttt{chunk\_size} $\ge 64\text{--}256$, cả hai nền tảng mới đạt lại hiệu năng tối ưu.
+\end{enumerate}

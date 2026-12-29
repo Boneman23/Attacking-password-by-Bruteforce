@@ -1,0 +1,21 @@
+{
+  "machine_label": "Laptop 2 (Cross-Platform Verification)",
+  "cpu_model": "Intel(R) Core(TM) Ultra 7 155H",
+  "cpu_architecture": "Intel Meteor Lake Hybrid x86_64: 6 P-cores (12 HT threads) + 8 E-cores + 2 LP E-cores = 16 physical cores, 22 logical threads, 24 MiB L3 Cache",
+  "physical_cores": 16,
+  "logical_processors": 22,
+  "base_clock_mhz": 2995,
+  "ram_total_gib": 31.61,
+  "gpu": "Not used (CPU-only OpenMP)",
+  "os": "Windows 11 (Windows-11-10.0.26300-SP0, 64-bit)",
+  "compiler": "MSYS2 MinGW-w64 UCRT64 GCC 16.2.0",
+  "c_standard": "C11",
+  "compiler_flags": "-O2 -Wall -Wextra -std=c11 -fopenmp",
+  "openmp_spec": 202111,
+  "openmp_version_human": "OpenMP 5.2 (GNU libgomp)",
+  "threads_tested_exp02": [1, 2, 4, 8, 16, 22],
+  "hash_algorithm": "MD5 (RFC 1321, self-implemented in src/hash.c)",
+  "warmup_runs": 1,
+  "measured_runs_per_config": 5,
+  "analysis_python": "Python 3.13 (pandas, numpy, matplotlib)"
+}

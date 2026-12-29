@@ -1,0 +1,13 @@
+# Du lieu mau nho kiem thu Parallel Password Brute Force Simulator (A2)
+# Dinh dang: <charset> <length> <md5_hex_32> <expected_found> <expected_found_index> # <mo ta>
+# Chay kiem thu bang: ./build/parallel_password.exe run-hash static <charset> <md5_hex_32> <length> 4 16
+# Hoac tu dong: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 smoke
+
+0123456789   3  c6f057b86584942e415435ffb1fa93d4  1  0                    # 000 (dau khong gian)
+0123456789   3  2ba100d60448c3b5fe2dc55a892104f0  1  42                   # 042 (giua khong gian)
+0123456789   3  b706835de79a2b4e80506f582af3676a  1  999                  # 999 (cuoi khong gian)
+0123456789   3  f6943b3ce64dfef13bd518bb7e6a7dcd  0  18446744073709551615 # 00a (ngoai charset (not found))
+0123         4  29150bb2319c182c944841c74d2f8d75  1  6                    # 0012 (test nhanh CLI)
+ab           4  65ba841e01d6db7733e90a5b7f9e6f80  1  15                   # bbbb (khong gian nhi phan 2^4)
+abc          3  79ec16df80b57696a03bb364410061f3  1  11                   # bac (khong gian chu cai 3^3)
+0123456789   6  fddb2c006bcf6da797198e004adfe46c  1  399                  # 000399 (EXP-01 quy mo N=10^6)
