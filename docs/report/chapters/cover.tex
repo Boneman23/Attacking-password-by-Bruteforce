@@ -1,0 +1,72 @@
+\begin{titlepage}
+\thispagestyle{empty}
+
+% Khung viền đôi trang bìa chuẩn đồ án ĐHBK Hà Nội
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[line width=2.2pt, color=hustnavy]
+    ($(current page.north west)+(2.4cm,-1.6cm)$)
+    rectangle
+    ($(current page.south east)+(-1.4cm,1.6cm)$);
+  \draw[line width=0.8pt, color=hustred]
+    ($(current page.north west)+(2.55cm,-1.75cm)$)
+    rectangle
+    ($(current page.south east)+(-1.55cm,1.75cm)$);
+  % Hoạ tiết góc nhẹ
+  \fill[hustnavy] ($(current page.north west)+(2.4cm,-1.6cm)$) rectangle ++(0.32cm,-0.32cm);
+  \fill[hustnavy] ($(current page.north east)+(-1.4cm,-1.6cm)$) rectangle ++(-0.32cm,-0.32cm);
+  \fill[hustnavy] ($(current page.south west)+(2.4cm,1.6cm)$) rectangle ++(0.32cm,0.32cm);
+  \fill[hustnavy] ($(current page.south east)+(-1.4cm,1.6cm)$) rectangle ++(-0.32cm,0.32cm);
+\end{tikzpicture}
+
+\begin{center}
+  \vspace*{0.15cm}
+  {\fontsize{14}{17}\selectfont\bfseries\color{hustnavy} ĐẠI HỌC BÁCH KHOA HÀ NỘI}\\[4pt]
+  {\fontsize{13.5}{16}\selectfont\bfseries\color{hustred} KHOA TOÁN - TIN}\\[5pt]
+  \rule{5.5cm}{0.8pt}
+
+  \vspace{0.55cm}
+  \includegraphics[height=3.3cm]{assets/hust_logo.png}
+
+  \vspace{0.65cm}
+  {\fontsize{19}{23}\selectfont\bfseries\color{hustred} BÁO CÁO ĐỒ ÁN MÔN HỌC}\\[6pt]
+  {\fontsize{14}{17}\selectfont\bfseries\color{hustnavy} TÍNH TOÁN SONG SONG (MI4364)}
+
+  \vspace{0.55cm}
+  \begin{tcolorbox}[
+    enhanced,
+    width=0.92\textwidth,
+    colback=boxbg,
+    colframe=hustnavy,
+    boxrule=0.9pt,
+    arc=3pt,
+    left=12pt, right=12pt, top=9pt, bottom=9pt,
+    halign=left
+  ]
+    \begin{center}
+      {\small\bfseries\color{hustred}\MakeUppercase{Nội dung thực hiện}}\\[4pt]
+    \end{center}
+    \textbf{\color{hustnavy}1. Bài thực hiện chung (A1):}\\
+    {\fontsize{12}{15.5}\selectfont\bfseries Tính tích vô hướng hai vector song song với C++17 \& OpenMP}\\[6pt]
+    \textbf{\color{hustnavy}2. Đề tài riêng (A2 — Chủ đề 09):}\\
+    {\fontsize{12}{15.5}\selectfont\bfseries Tấn công mật khẩu bằng phương pháp Brute Force song song\\
+    \textit{(Parallel Password Brute Force Simulator — C11 \& OpenMP)}}
+  \end{tcolorbox}
+
+  \vspace{0.6cm}
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabular}{@{}L{5.1cm} L{8.4cm}@{}}
+    \textbf{\color{hustnavy}Giảng viên hướng dẫn:} & \textbf{TS. Vũ Thành Nam} \\
+    \textbf{\color{hustnavy}Học phần / Mã học phần:} & Tính toán song song — \textbf{MI4364} \\
+    \textbf{\color{hustnavy}Mã lớp:} & \textbf{174399} \\
+    \textbf{\color{hustnavy}Học kỳ:} & 2026.1 \\
+    \textbf{\color{hustnavy}Nhóm sinh viên thực hiện:} &
+      \textbf{1. Nguyễn Việt Cường} \hfill MSSV: \texttt{202418861} \\
+    & \textbf{2. Nguyễn Thanh Cương} \hfill MSSV: \texttt{202418857} \\
+    & \textbf{3. Nguyễn Xuân Bắc} \hfill MSSV: \texttt{202418845} \\
+  \end{tabular}
+
+  \vfill
+  {\fontsize{12}{15}\selectfont\bfseries\color{hustnavy} Hà Nội, tháng 12 năm 2026}
+  \vspace*{0.2cm}
+\end{center}
+\end{titlepage}

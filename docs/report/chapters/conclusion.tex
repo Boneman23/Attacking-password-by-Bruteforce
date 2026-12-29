@@ -1,0 +1,109 @@
+\part{Kết luận chung và Phụ lục}
+\label{part:conclusion}
+
+% =====================================================================
+\chapter{Kết luận, So sánh tổng hợp và Hướng phát triển}
+\label{ch:conclusion}
+
+\section{Đối chiếu học thuật giữa bài toán A1 và A2}
+
+Việc hoàn thành đồng thời hai đề tài A1 và A2 theo cùng quy trình thiết kế \textbf{PCAM} và phương pháp đo lường thống kê bền vững (\textit{warm-up}, $\ge 5$ lần đo, Median, Min--Max, IQR, StdDev) làm nổi bật hai cực hiệu năng kinh điển của tính toán song song trên bộ nhớ chia sẻ (Bảng~\ref{tab:compare-a1-a2}).
+
+\begin{table}[H]
+  \centering
+  \caption{Đối chiếu bản chất hiệu năng giữa bài chung A1 và đề tài riêng A2}
+  \label{tab:compare-a1-a2}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{L{3.3cm} Y Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Tiêu chí} & \textbf{A1 — Tích vô hướng 2 vector} & \textbf{A2 — Brute Force mật khẩu MD5} \\
+    \midrule
+    Bản chất hiệu năng & \textbf{Memory-Bandwidth Bound} ($I = 0.125$ FLOP/Byte, chặn bởi trần DRAM) & \textbf{Compute-Bound} (64 bước băm MD5 mỗi chuỗi ngắn, vừa trong thanh ghi/L1) \\
+    Speedup tốt nhất đo được & \textbf{5.07$\times$} trong L3 ($N=10^6, P=8$);\newline \textbf{4.13$\times$} trên DRAM ($N=10^8, P=22$) & \textbf{9.48$\times$} trên Máy 1 (8C/12T, $E=79.0\%$);\newline \textbf{7.20$\times$} trên Máy 2 (16C/22T, $E=32.7\%$) \\
+    Nút thắt chính & Băng thông DRAM LPDDR5x ($\sim 74.4$~GB/s), \textit{False Sharing}, I/O đĩa & Năng lực tính toán CPU, TDP/xung nhân lai, overhead hàng đợi \texttt{dynamic(1)} \\
+    Bài học tối ưu & Căn chỉnh 64B, SIMD AVX2/FMA, \textit{First-Touch}, tránh \texttt{atomic} & \texttt{reduction(+/min)}, \texttt{static} hoặc \texttt{dynamic} với \texttt{chunk\_size} $\ge 64$ \\
+    Tách pha nổi bật & \texttt{Init}/\texttt{Disk I/O} chiếm 87--90\% ở $N=10^7$ $\Rightarrow$ Định luật Amdahl rất rõ & $T_{\text{compute}}$ chiếm $>99.99\%$ ở $N=10^8$; $T_{\text{init}} \approx 3\ \mu$s, $T_{\text{I/O}} \approx 290\ \mu$s \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Kết quả đạt được}
+\begin{itemize}
+  \item \textbf{Thiết kế và cài đặt đúng chuẩn:} Áp dụng đầy đủ 4 bước PCAM, tổ chức mã nguồn theo module sạch sẽ, không rò rỉ bộ nhớ, không race condition và vượt qua toàn bộ kiểm thử tự động (A1: 100\% PASS, sai số $< 4.8\times 10^{-14}$; A2: \textbf{89/89 ca PASS}).
+  \item \textbf{Thực nghiệm trung thực, đa chiều:} Tổng cộng \textbf{2.009 bản ghi} cho A1 và \textbf{180 bản ghi} cho A2 (90 Máy~1 + 90 Máy~2), có tách pha thời gian và thống kê phân tán đầy đủ.
+  \item \textbf{Sản phẩm bàn giao hoàn chỉnh:} Kho Git gọn gàng có lịch sử commit của từng thành viên, \texttt{README.md}, \texttt{CONTRIBUTIONS.md}, \texttt{AI\_USAGE.md}, dữ liệu mẫu nhỏ, biểu đồ độ phân giải cao, slide thuyết trình và báo cáo LaTeX PDF chuẩn in bản cứng.
+\end{itemize}
+
+\section{Hạn chế và hướng phát triển}
+\begin{itemize}
+  \item \textbf{Chưa có kịch bản dừng sớm (\textit{Early-Stopping}):} Bản chính A2 luôn chạy \textit{exhaustive} để so sánh công bằng. Hướng mở rộng: bổ sung chế độ dừng sớm bằng cờ \texttt{atomic} hoặc \texttt{\#pragma omp cancel for} và đo tách riêng theo vị trí mật khẩu (đầu/giữa/cuối).
+  \item \textbf{Chưa vector hóa hàm băm MD5:} Hiện mỗi lõi tính từng ứng viên độc lập; có thể dùng tập lệnh SIMD AVX2 để băm song song 8 ứng viên cùng lúc trên mỗi nhân CPU.
+  \item \textbf{Mở rộng quy mô phần cứng:} Với không gian ký tự đầy đủ ($C = 62, L \ge 8$), cần triển khai trên GPU (CUDA/OpenCL) hoặc hệ phân tán kết hợp MPI + OpenMP; đồng thời ở A1 có thể bổ sung ghim luồng (\textit{thread affinity}) bằng \texttt{OMP\_PROC\_BIND} để giảm biến động đo trên CPU lai.
+\end{itemize}
+
+% =====================================================================
+\appendix
+\chapter{Công khai sử dụng Trí tuệ nhân tạo (Tóm tắt mục B.2)}
+\label{app:ai}
+
+Nhóm tuân thủ nghiêm ngặt quy định \textit{Sử dụng AI có trách nhiệm} (mục B.2) của học phần MI4364. Nhật ký chi tiết theo mẫu chuẩn được lưu đầy đủ tại:
+\begin{itemize}
+  \item \textbf{Đề tài A1 (9 phiên ghi nhận):} \texttt{A1\_Dot\_Product/AI\_USAGE.md} (và \texttt{AI\_USAGE.docx}).
+  \item \textbf{Đề tài A2 \& Tổng hợp báo cáo:} \texttt{AI\_USAGE.md} tại thư mục gốc.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Tóm tắt phạm vi sử dụng công cụ AI và quy trình kiểm chứng của nhóm}
+  \label{tab:ai-summary}
+  \small
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabularx}{\textwidth}{L{2.8cm} L{3.1cm} Y Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Hạng mục} & \textbf{Mục đích sử dụng} & \textbf{Phần tiếp nhận / Chỉnh sửa} & \textbf{Cách nhóm kiểm chứng} \\
+    \midrule
+    Bài A1\newline (9 phiên) & Đối chiếu PCAM, khung RAII, 7 kernel OpenMP, script thống kê/biểu đồ & Chuẩn hóa thuật ngữ bài giảng HUST; dùng \texttt{volatile} cô lập False Sharing; tự chạy đo 2.009 bản ghi thật & Unit test đa luồng, đối chiếu sai số Kahan $<10^{-10}$, kiểm tra chéo CSV/JSON/biểu đồ \\
+    \midrule
+    Bài A2\newline (Thiết kế \& Code) & Rà soát hợp đồng API, tràn số \texttt{uint64\_t}, cơ chế \texttt{reduction}, khung vẽ biểu đồ & Chuyển sang mô hình MD5 RFC~1321 (\texttt{src/hash.c}), bổ sung \texttt{run-hash} và tách pha $T_{\text{init}}/T_{\text{compute}}/T_{\text{I/O}}$ & Biên dịch sạch \texttt{-Wall -Wextra}; \texttt{test\_generator} 24/24, \texttt{test\_sequential} 14/14, \texttt{test\_parallel} 51/51 \\
+    \midrule
+    Dọn repo \&\newline Báo cáo LaTeX & Dọn cấu trúc GitHub, tạo \texttt{build.ps1}, dữ liệu mẫu, tái tạo biểu đồ \& định dạng LaTeX PDF & Giữ nguyên toàn bộ API C và số liệu CSV thật; kiểm soát chặt nội dung bảng biểu và trình bày chuẩn HUST & Smoke test \texttt{data/sample\_hashes.txt}, đối chiếu 100\% số liệu với CSV gốc, rà soát trực quan PDF \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{keybox}[Tuyên bố liêm chính học thuật]
+  Nhóm cam kết \textbf{không} dùng AI tạo số liệu, biểu đồ, log thực nghiệm hay trích dẫn giả. Toàn bộ kết quả trong báo cáo đều xuất phát từ các tệp CSV đo thật trên hai máy tính cá nhân của thành viên nhóm. Cả ba thành viên chịu trách nhiệm hoàn toàn về tính đúng đắn, bản quyền và mọi nội dung đã nộp.
+\end{keybox}
+
+% =====================================================================
+%  TÀI LIỆU THAM KHẢO
+% =====================================================================
+\clearpage
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+
+\bibitem{foster1995pcam}
+Ian Foster (1995). \textit{Designing and Building Parallel Programs: Concepts and Tools for Parallel Software Engineering}. Addison-Wesley.
+
+\bibitem{rivest1992md5}
+Ronald L. Rivest (1992). \textit{The MD5 Message-Digest Algorithm}. RFC 1321, Internet Engineering Task Force (IETF). \url{https://www.rfc-editor.org/rfc/rfc1321}
+
+\bibitem{openmp52}
+OpenMP Architecture Review Board (2021). \textit{OpenMP Application Programming Interface, Version 5.2} (and Version 5.1, 2020). \url{https://www.openmp.org/specifications/}
+
+\bibitem{chandra2001openmp}
+Rohit Chandra, Leonardo Dagum, Dave Kohr, Dror Maydan, Jeff McDonald, Ramesh Menon (2001). \textit{Parallel Programming in OpenMP}. Morgan Kaufmann.
+
+\bibitem{williams2009roofline}
+Samuel Williams, Andrew Waterman, David Patterson (2009). \textit{Roofline: An Insightful Visual Performance Model for Multicore Architectures}. Communications of the ACM, 52(4), 65--76.
+
+\bibitem{vigna2015splitmix64}
+Sebastiano Vigna (2015). \textit{SplitMix64 Pseudorandom Number Generator} (CC0 1.0 Universal Public Domain). \url{https://prng.di.unimi.it/splitmix64.c}
+
+\bibitem{hustmi4364}
+Khoa Toán - Tin, Đại học Bách khoa Hà Nội. \textit{Bài giảng học phần Tính toán song song (MI4364)} — TS. Vũ Thành Nam.
+
+\end{thebibliography}

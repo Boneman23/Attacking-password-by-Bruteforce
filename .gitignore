@@ -1,3 +1,39 @@
+# Compiled binaries & build artifacts
 parallel_password
+test_generator
+test_sequential
+test_parallel
+*.exe
 *.o
+*.obj
+build/
+
+# Python caches & virtual environments
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# LaTeX intermediate/build files (keep final exported PDFs)
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.xdv
+*.nav
+*.snm
+*.vrb
+docs/report/main.pdf

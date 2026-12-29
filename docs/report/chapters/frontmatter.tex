@@ -1,0 +1,114 @@
+% ========================
+%  LỜI MỞ ĐẦU & TÓM TẮT
+% ========================
+\chapter*{Lời mở đầu và Tóm tắt đồ án}
+\addcontentsline{toc}{chapter}{Lời mở đầu và Tóm tắt đồ án}
+
+Học phần \textbf{Tính toán song song (MI4364)} trang bị nền tảng thiết kế và triển khai các chương trình hiệu năng cao trên kiến trúc máy tính hiện đại, trong đó trọng tâm là quy trình thiết kế bốn bước \textbf{PCAM} (\textit{Partitioning, Communication, Agglomeration, Mapping}) của Ian Foster và mô hình lập trình bộ nhớ dùng chung \textbf{OpenMP}.
+
+Báo cáo này tổng hợp trọn vẹn hai nội dung bắt buộc của nhóm sinh viên Khoa Toán - Tin, Đại học Bách khoa Hà Nội (Mã lớp: \textbf{174399}, Học kỳ 2026.1) dưới sự hướng dẫn của \textbf{TS. Vũ Thành Nam}:
+
+\begin{itemize}[itemsep=2pt, topsep=3pt]
+  \item \textbf{Phần I — Bài thực hiện chung (A1):} \textit{Tính tích vô hướng hai vector song song với C++17 \& OpenMP}. Bài toán đại diện điển hình cho lớp bài toán \textbf{giới hạn bởi băng thông bộ nhớ} (\textit{Memory-Bandwidth Bound}, cường độ số học $I = 0.125\ \text{FLOP/Byte}$). Nhóm cài đặt 2 phiên bản tuần tự (chuẩn và cộng bù Kahan) cùng 7 biến thể OpenMP nhằm định lượng trực tiếp hiện tượng tranh chấp đồng bộ (\texttt{atomic}), \textit{False Sharing} trên cache line 64 byte, tối ưu SIMD AVX2/FMA, chiến lược ánh xạ trên CPU lai (Hybrid P/E/LP-E cores) và định luật Amdahl qua tách pha \texttt{Alloc/Init}, \texttt{Disk I/O}, \texttt{Compute}. Thực nghiệm gồm \textbf{2.009 bản ghi} đo thật trên CPU Intel Core Ultra 7 155H (16 nhân / 22 luồng).
+
+  \item \textbf{Phần II — Đề tài riêng (A2 — Chủ đề 09):} \textit{Tấn công mật khẩu bằng phương pháp Brute Force song song (Parallel Password Brute Force Simulator)} với C11 \& OpenMP. Khác với A1, bài toán đại diện cho lớp bài toán \textbf{giới hạn bởi năng lực tính toán} (\textit{Compute-Bound}) và song song dữ liệu hoàn toàn độc lập. Nhóm mô hình hóa sát thực tế chỉ biết giá trị băm mục tiêu \texttt{target\_hash = MD5(password)} (16 byte, tự cài đặt theo chuẩn RFC~1321), áp dụng chế độ duyệt vét cạn (\textit{exhaustive baseline}) để so sánh công bằng, kiểm thử đơn vị \textbf{89/89 ca PASS}, đo tách pha thời gian và thực nghiệm đối chứng trên \textbf{02 nền tảng phần cứng/trình biên dịch khác nhau}: Máy~1 (Intel Core i5-12450HX, Clang 23.1.4 / LLVM \texttt{libomp}) và Máy~2 (Intel Core Ultra 7 155H, GCC 16.2.0 / GNU \texttt{libgomp}).
+\end{itemize}
+
+\begin{ethicsbox}
+  \textbf{\color{hustred}Cam kết phạm vi và đạo đức học thuật:} Toàn bộ nội dung mô phỏng dò mật khẩu brute-force ở Phần II chỉ phục vụ mục đích học tập và nghiên cứu hiệu năng song song. Mọi mật khẩu gốc và mã băm mục tiêu đều do nhóm tự sinh cục bộ; chương trình không kết nối mạng và không tấn công bất kỳ hệ thống, tài khoản hay dữ liệu thực tế nào.
+\end{ethicsbox}
+
+\vspace{2pt}
+\noindent\textbf{Mã nguồn và dữ liệu tái lập:} Mã nguồn, kiểm thử, tệp CSV đo thô, biểu đồ và slide được công bố tại:\\
+{\small\url{https://github.com/Boneman23/Attacking-password-by-Bruteforce}}
+
+% ========================
+%  PHÂN CÔNG NHIỆM VỤ
+% ========================
+\clearpage
+\chapter*{Phân công nhiệm vụ và đóng góp thành viên}
+\addcontentsline{toc}{chapter}{Phân công nhiệm vụ và đóng góp thành viên}
+
+Nhóm gồm 03 thành viên, phát triển mã nguồn theo nhánh Git riêng biệt (\texttt{feature/ntc}, \texttt{feature/nvc}, \texttt{feature/nxb}) và hợp nhất vào nhánh chính thông qua Pull Request sau khi kiểm chứng chéo.
+
+\begin{table}[H]
+  \centering
+  \caption{Bảng phân công nhiệm vụ và đóng góp của từng thành viên}
+  \label{tab:contributions}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{C{0.7cm} L{3.35cm} C{1.9cm} Y C{1.4cm}}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{STT} & \textbf{Họ và tên / Tài khoản Git} & \textbf{MSSV} & \textbf{Nội dung đảm nhận chính} & \textbf{Tỷ lệ} \\
+    \midrule
+    1 & \textbf{Nguyễn Việt Cường}\newline (TV2 -- \texttt{Boneman23}) & \texttt{202418861} &
+      Thiết kế \& cài đặt module song song OpenMP (\texttt{parallel.h/.c}), hỗ trợ \texttt{static}/\texttt{dynamic}, xử lý race condition bằng \texttt{reduction}; hoàn thiện \texttt{test\_parallel.c} (51/51 PASS); tích hợp mô hình MD5 vào CLI \& benchmark tách pha; thực nghiệm chính thức trên \textbf{Máy 1} (i5-12450HX, Clang 23.1.4); soạn slide và báo cáo A2. & $\sim$33.3\% \\
+    \midrule
+    \rowcolor{rowtint}
+    2 & \textbf{Nguyễn Thanh Cương}\newline (TV1 -- \texttt{cuonghoctoantin69}) & \texttt{202418857} &
+      Thiết kế hợp đồng API chung (\texttt{common.h}); cài đặt module sinh mật khẩu (\texttt{generator.h/.c}) có kiểm tra tràn \texttt{uint64\_t}; tự cài đặt hàm băm MD5 chuẩn RFC 1321 (\texttt{hash.h/.c}); cài đặt baseline tuần tự (\texttt{sequential.h/.c}); viết kiểm thử \texttt{test\_generator.c} (24/24 PASS) và \texttt{test\_sequential.c} (14/14 PASS); phân tích độ phức tạp. & $\sim$33.3\% \\
+    \midrule
+    3 & \textbf{Nguyễn Xuân Bắc}\newline (TV3 -- \texttt{bacdeptrai}) & \texttt{202418845} &
+      Thực hiện toàn bộ bài chung \textbf{A1} (\texttt{A1\_Dot\_Product/}: thiết kế PCAM, C++17/OpenMP 7 biến thể, 2.009 bản ghi thực nghiệm, 7 biểu đồ, báo cáo \& slide); xây dựng khung ban đầu cho \texttt{benchmark.c}, \texttt{main.c}, \texttt{Makefile}, \texttt{plot\_results.py} ở bài \textbf{A2}; đo đối chứng A2 trên \textbf{Máy 2} (Ultra 7 155H, GCC 16.2.0). & $\sim$33.3\% \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{keybox}[Trách nhiệm chung của cả nhóm]
+  Thống nhất hợp đồng giao diện API (\texttt{include/common.h}), quy ước \textit{exhaustive baseline} và quy ước báo lỗi cấu hình (\texttt{attempts = 0}). Cả 3 thành viên cùng rà soát race condition, đối chiếu chéo số liệu thực nghiệm CSV với bảng biểu trong báo cáo và chịu trách nhiệm toàn diện về tính trung thực của đồ án.
+\end{keybox}
+
+% ========================
+%  MỤC LỤC & DANH MỤC
+% ========================
+\clearpage
+\tableofcontents
+
+\clearpage
+\listoffigures
+\addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+
+\vspace{1cm}
+\listoftables
+\addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+
+% ========================
+%  DANH MỤC TỪ VIẾT TẮT
+% ========================
+\clearpage
+\chapter*{Danh mục từ viết tắt và ký hiệu}
+\addcontentsline{toc}{chapter}{Danh mục từ viết tắt và ký hiệu}
+
+\begin{table}[H]
+  \centering
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabularx}{\textwidth}{L{3.2cm} Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Ký hiệu / Từ viết tắt} & \textbf{Ý nghĩa} \\
+    \midrule
+    API & \textit{Application Programming Interface} — Giao diện lập trình ứng dụng \\
+    AVX2 / FMA & \textit{Advanced Vector Extensions 2 / Fused Multiply-Add} — Tập lệnh SIMD 256-bit \\
+    DRAM & \textit{Dynamic Random-Access Memory} — Bộ nhớ chính \\
+    E-core / P-core & Nhân tiết kiệm năng lượng / Nhân hiệu năng cao trên kiến trúc Intel Hybrid \\
+    FLOP / FLOP/Byte & Số phép toán dấu phẩy động / Cường độ số học (\textit{Arithmetic Intensity}) \\
+    HT & \textit{Hyper-Threading} — Siêu phân luồng (SMT) trên nhân CPU \\
+    IQR & \textit{Interquartile Range} — Khoảng tứ phân vị ($\text{Q}_3 - \text{Q}_1$) \\
+    MD5 & \textit{Message-Digest Algorithm 5} — Hàm băm 128-bit (16 byte) theo chuẩn RFC 1321 \\
+    MESI & Giao thức đảm bảo nhất quán bộ nhớ đệm (\textit{Modified, Exclusive, Shared, Invalid}) \\
+    OpenMP & \textit{Open Multi-Processing} — Chuẩn lập trình song song bộ nhớ dùng chung \\
+    PCAM & Quy trình thiết kế song song: \textit{Partitioning, Communication, Agglomeration, Mapping} \\
+    RAII & \textit{Resource Acquisition Is Initialization} — Kỹ thuật quản lý tài nguyên an toàn trong C++ \\
+    SIMD & \textit{Single Instruction, Multiple Data} — Một lệnh xử lý đồng thời nhiều dữ liệu \\
+    \midrule
+    $N$ & Quy mô dữ liệu (số phần tử vector ở A1; kích thước không gian tìm kiếm $C^L$ ở A2) \\
+    $C,\ L$ & Số ký tự phân biệt của \textit{charset} và độ dài mật khẩu cố định (A2) \\
+    $P$ & Số luồng thực thi OpenMP \\
+    $T_{\text{seq}},\ T_P$ & Thời gian trung vị thực thi tuần tự và song song với $P$ luồng \\
+    $S_P = T_{\text{seq}}/T_P$ & Hệ số tăng tốc song song (\textit{Speedup}) \\
+    $E_P = S_P / P$ & Hiệu suất song song (\textit{Parallel Efficiency}), tính theo tỷ lệ hoặc \% \\
+    $T_{\text{init}}, T_{\text{compute}}, T_{\text{I/O}}$ & Thời gian khởi tạo, tính toán thuần túy và nhập/xuất tệp \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

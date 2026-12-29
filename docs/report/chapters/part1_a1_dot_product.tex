@@ -1,0 +1,237 @@
+\part{Bài thực hiện chung (A1):\texorpdfstring{\\}{ }Tính tích vô hướng hai vector song song}
+\label{part:a1}
+
+% =====================================================================
+\chapter{Cơ sở lý thuyết và Thiết kế PCAM (A1)}
+\label{ch:a1-design}
+
+\section{Phát biểu bài toán và đặc trưng tính toán}
+
+Cho hai vector số thực chính xác kép (\texttt{IEEE-754 double}, 8 byte/phần tử) $\mathbf{a}, \mathbf{b} \in \mathbb{R}^N$. Tích vô hướng (\textit{dot product} / BLAS Level-1 \texttt{DDOT}) được định nghĩa bởi:
+\begin{equation}
+  s = \mathbf{a} \cdot \mathbf{b} = \sum_{i=0}^{N-1} a_i \cdot b_i.
+\end{equation}
+
+Đây là phép toán nền tảng trong đại số tuyến tính số, phương pháp lặp Gradient liên hợp (\textit{Conjugate Gradient}), học máy và mô phỏng khoa học. Về mặt kiến trúc máy tính, bài toán thể hiện rõ ba đặc trưng cốt lõi:
+\begin{enumerate}
+  \item \textbf{Cường độ số học thấp (Memory-Bandwidth Bound):} Mỗi cặp $(a_i, b_i)$ tiêu tốn $16\text{ byte}$ đọc bộ nhớ ($Q = 16N\text{ byte}$) nhưng chỉ thực hiện $2\text{ FLOP}$ (1 nhân, 1 cộng; $W = 2N\text{ FLOP}$). Do đó cường độ số học là:
+  \begin{equation}
+    I = \frac{W}{Q} = \frac{2N}{16N} = 0.125\ \text{FLOP/Byte}.
+  \end{equation}
+  Theo \textbf{Mô hình Roofline}~\cite{williams2009roofline}, khi $16N$ nằm gọn trong L2/L3 Cache (24~MiB trên CPU thử nghiệm, tương ứng $N \lesssim 1.5 \times 10^6$), hiệu năng được khuếch đại nhờ băng thông cache rất cao. Khi $16N \gg 24\text{ MiB}$ ($N = 10^7, 10^8$), tốc độ thực thi bị chặn trên bởi trần băng thông DRAM vật lý.
+
+  \item \textbf{Truyền thông tập thể dạng rút gọn (Collective Reduction):} Các phép nhân $p_i = a_i b_i$ hoàn toàn độc lập, song phép cộng dồn $s \mathrel{+}= p_i$ tạo phụ thuộc dữ liệu trên biến tổng. Nếu đồng bộ kém sẽ dẫn tới tranh chấp khóa bus (\texttt{atomic}) hoặc xung đột \textit{False Sharing} trên cache line 64~byte.
+
+  \item \textbf{Sai số số học dấu phẩy động IEEE-754:} Do phép cộng số thực không có tính kết hợp tuyệt đối, thứ tự cộng khác nhau giữa tuần tự và song song sinh ra sai số làm tròn cỡ $O(N \cdot \varepsilon_{\text{mach}})$ với $\varepsilon_{\text{mach}} \approx 2.22 \times 10^{-16}$. Vì vậy đồ án cài đặt thuật toán cộng bù \textbf{Kahan Summation} (\texttt{seq\_kahan}) làm chuẩn đối chiếu độ chính xác.
+\end{enumerate}
+
+\section{Thiết kế theo quy trình PCAM}
+
+Quy trình bốn bước \textbf{PCAM} của Ian Foster~\cite{foster1995pcam} được áp dụng hệ thống cho bài toán tích vô hướng (Hình~\ref{fig:a1-pcam}):
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.55cm and 0.6cm,
+    box/.style={
+      rectangle, rounded corners=3pt, draw=hustnavy, line width=0.8pt,
+      fill=boxbg, text width=3.15cm, minimum height=2.55cm,
+      align=left, font=\footnotesize, inner sep=5pt
+    },
+    hdr/.style={font=\bfseries\small\color{hustred}},
+    arr/.style={-{Stealth[length=2.4mm]}, thick, color=hustnavy}
+  ]
+    \node[box] (p) {\textbf{\color{hustred}P -- Partitioning}\\[3pt]
+      Phân rã miền dữ liệu $i \in [0, N-1]$ thành $N$ tác vụ mịn $t_i$: đọc $(a_i, b_i)$, tính $p_i = a_i b_i$. Khối lượng đồng đều ($2\text{ FLOP}/t_i$).};
+    \node[box, right=of p] (c) {\textbf{\color{hustred}C -- Communication}\\[3pt]
+      Mảng $\mathbf{a}, \mathbf{b}$ chỉ đọc (\texttt{shared}). Rút gọn tổng riêng: đối chứng 3 mẫu (\texttt{atomic}, \texttt{false sharing}, \texttt{reduction}).};
+    \node[box, right=of c] (a) {\textbf{\color{hustred}A -- Agglomeration}\\[3pt]
+      Gom khối liên tiếp $\approx N/P$; tích lũy trên thanh ghi; căn chỉnh 64B + SIMD AVX2/FMA giảm đồng bộ $N \to P$ lần.};
+    \node[box, right=of a] (m) {\textbf{\color{hustred}M -- Mapping}\\[3pt]
+      Ánh xạ lên $P \in \{1..22\}$ luồng CPU lai (6P+8E+2LP-E) bằng \texttt{static}, \texttt{dynamic(65536)}, \texttt{guided(4096)}.};
+
+    \draw[arr] (p) -- (c);
+    \draw[arr] (c) -- (a);
+    \draw[arr] (a) -- (m);
+  \end{tikzpicture}
+  \caption{Sơ đồ thiết kế bốn giai đoạn PCAM cho bài toán tích vô hướng hai vector (A1).}
+  \label{fig:a1-pcam}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Partitioning (Phân hoạch):} Chia miền chỉ số $\{0, \dots, N-1\}$ thành $N$ tác vụ hạt mịn $t_i$ ($N \in [10^5, 10^8] \gg P \le 22$). Mỗi tác vụ không có phụ thuộc vòng lặp ở bước nhân $p_i = a_i b_i$.
+  \item \textbf{Communication (Truyền thông):} Thiết kế đối chứng 3 mức chi phí giao tiếp trên bộ nhớ chia sẻ: (i)~\texttt{omp\_atomic} ($N$ giao dịch khóa bus); (ii)~\texttt{omp\_false\_sharing} (8 phần tử \texttt{double} liền kề dùng chung 1 cache line 64~byte, gây bão vô hiệu hóa theo giao thức MESI); (iii)~\texttt{omp\_padded} (\texttt{alignas(64)}) và cây rút gọn thanh ghi (\texttt{reduction(+:sum)}, giao tiếp đúng 1 lần/luồng).
+  \item \textbf{Agglomeration (Tích tụ):} Gom các chỉ số liên tiếp để tận dụng tối đa tính địa phương không gian (\textit{Spatial Locality}) và bộ nạp trước phần cứng (\textit{Hardware Prefetcher}). Đồng thời kết hợp vector hóa SIMD AVX2/FMA trên bộ đệm căn chỉnh 64~byte (\texttt{\#pragma omp parallel for simd reduction(+:sum) aligned(a,b:64)}).
+  \item \textbf{Mapping (Ánh xạ):} Khảo sát 3 lịch trình OpenMP trên CPU lai Intel Core Ultra 7 155H (6 P-core có HT + 8 E-core + 2 LP E-core = 16 nhân / 22 luồng): \texttt{static}, \texttt{dynamic(65536)} ($\approx 1$~MiB/lô) và \texttt{guided(4096)}.
+\end{itemize}
+
+% =====================================================================
+\chapter{Cài đặt và Thực nghiệm bài toán Tích vô hướng (A1)}
+\label{ch:a1-exp}
+
+\section{Kiến trúc cài đặt và môi trường thực nghiệm}
+
+Mã nguồn bài A1 đặt tại thư mục \texttt{A1\_Dot\_Product/} (C++17 \& OpenMP 5.2), gồm:
+\begin{itemize}
+  \item \textbf{Quản lý bộ nhớ an toàn (RAII):} Lớp \texttt{AlignedVector} cấp phát vùng nhớ căn chỉnh 64~byte bằng \texttt{\_aligned\_malloc} / \texttt{\_aligned\_free}, cấm sao chép và hỗ trợ \textit{move semantics}, tránh rò rỉ bộ nhớ.
+  \item \textbf{Khởi tạo dữ liệu tất định:} Dùng hàm trộn bit phi trạng thái \texttt{SplitMix64} (Sebastiano Vigna, CC0~\cite{vigna2015splitmix64}) để cả \texttt{init\_vectors\_sequential} và \texttt{init\_vectors\_parallel} (\textit{First-Touch}) tạo cùng một tập dữ liệu chuẩn xác từng bit ở mọi mức luồng.
+  \item \textbf{9 phương án cài đặt:} 2 bản tuần tự (\texttt{seq\_baseline}, \texttt{seq\_kahan}) và 7 bản OpenMP gồm \texttt{omp\_atomic}, \texttt{omp\_false\_sharing}, \texttt{omp\_padded}, \texttt{omp\_red\_static}, \texttt{omp\_red\_dynamic}, \texttt{omp\_red\_guided} và \texttt{omp\_simd\_static}.
+  \item \textbf{Tách pha thời gian:} Đo độc lập \texttt{alloc\_ms}, \texttt{init\_ms}, \texttt{io\_ms}, \texttt{compute\_ms} và \texttt{total\_ms} bằng \texttt{std::chrono::steady\_clock}; mỗi cấu hình chạy \textbf{1 lần warm-up + 7 lần đo chính thức}, tổng hợp \textbf{2.009 bản ghi} thực nghiệm thật.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Môi trường phần cứng và phần mềm thực nghiệm bài toán A1}
+  \label{tab:a1-env}
+  \small
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabularx}{\textwidth}{L{4.2cm} Y}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Thành phần} & \textbf{Thông số thực tế (\texttt{A1\_Dot\_Product/results/environment.json})} \\
+    \midrule
+    CPU & Intel Core Ultra 7 155H (Meteor Lake Hybrid: 6 P-core + 8 E-core + 2 LP E-core = 16 nhân vật lý / 22 luồng logic, 24~MiB L3 Cache, $\approx 3.0$~GHz base) \\
+    RAM & 31.61~GiB LPDDR5x \\
+    Hệ điều hành & Windows 11 64-bit (\texttt{Windows-11-10.0.26300-SP0}) \\
+    Trình biên dịch \& cờ tối ưu & MSYS2 MinGW-w64 UCRT64 \texttt{g++ 16.2.0} (C++17), \texttt{-O3 -march=native -fopenmp -static} (đối chứng \texttt{-O0}, \texttt{-O2}) \\
+    Thư viện song song & OpenMP 5.2 (\texttt{\_OPENMP = 202111}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Kết quả mở rộng theo quy mô dữ liệu và Mô hình Roofline}
+
+Bảng~\ref{tab:a1-scaling} tổng hợp kết quả đo tiêu biểu từ tệp \texttt{A1\_Dot\_Product/results/summary\_scaling.csv} (7 lần lặp/cấu hình). Ba miền hiệu năng vật lý được minh họa rõ trên Hình~\ref{fig:a1-scaling} và Hình~\ref{fig:a1-roofline}.
+
+\begin{table}[H]
+  \centering
+  \caption{Kết quả thực nghiệm Scaling tiêu biểu của bài toán A1 (Median trên 7 lần đo)}
+  \label{tab:a1-scaling}
+  \scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabular}{L{2.25cm} L{2.1cm} C{0.5cm} R{1.08cm} C{2.3cm} R{0.82cm} R{0.82cm} R{0.88cm} R{0.9cm} R{1.05cm}}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Quy mô $N$ (RAM)} & \textbf{Phương án} & \textbf{$P$} & \textbf{Med (ms)} & \textbf{Min--Max (ms)} & \textbf{IQR} & \textbf{Std} & \textbf{$S_P$} & \textbf{$E_P$} & \textbf{BW (GB/s)} \\
+    \midrule
+    $10^5$ (1.53~MiB) & \texttt{seq\_baseline} & 1 & 0.0457 & 0.0456--0.0543 & 0.0001 & 0.0033 & 1.00$\times$ & 100.0\% & 35.01 \\
+    $10^5$ (L2/L3) & \texttt{omp\_simd\_static} & 1 & \textbf{0.0199} & 0.0196--0.0202 & 0.0001 & 0.0002 & \textbf{2.30$\times$} & 229.6\% & \textbf{80.40} \\
+    $10^5$ (L2/L3) & \texttt{omp\_simd\_static} & 22 & 0.0831 & 0.0771--0.0846 & 0.0031 & 0.0027 & 0.55$\times$ & 2.5\% & 19.25 \\
+    \midrule
+    $10^6$ (15.3~MiB) & \texttt{seq\_baseline} & 1 & 0.6804 & 0.6594--0.7405 & 0.0331 & 0.0299 & 1.00$\times$ & 100.0\% & 23.52 \\
+    $10^6$ (L3 Cache) & \texttt{omp\_red\_static} & 6 & 0.1463 & 0.1352--0.2285 & 0.0406 & 0.0340 & 4.65$\times$ & 77.5\% & 109.36 \\
+    $10^6$ (L3 Cache) & \texttt{omp\_simd\_static} & 8 & \textbf{0.1343} & 0.1313--0.1533 & 0.0058 & 0.0076 & \textbf{5.07$\times$} & 63.3\% & \textbf{119.14} \\
+    \midrule
+    $10^7$ (152.6~MiB) & \texttt{seq\_baseline} & 1 & 7.4861 & 7.1519--9.5773 & 0.7477 & 0.8510 & 1.00$\times$ & 100.0\% & 21.37 \\
+    $10^7$ (DRAM) & \texttt{omp\_simd\_static} & 22 & \textbf{2.4292} & 2.2856--3.5553 & 0.4354 & 0.4363 & \textbf{3.08$\times$} & 14.0\% & \textbf{65.87} \\
+    \midrule
+    $10^8$ (1.49~GiB) & \texttt{seq\_baseline} & 1 & 88.8310 & 82.5556--94.4940 & 6.1306 & 4.4061 & 1.00$\times$ & 100.0\% & 18.01 \\
+    $10^8$ (DRAM) & \texttt{omp\_simd\_static} & 2 & 59.4132 & 48.7732--59.8989 & 4.1340 & 4.1783 & 1.50$\times$ & 74.8\% & 26.93 \\
+    $10^8$ (DRAM) & \texttt{omp\_simd\_static} & 4 & 38.3623 & 32.4337--42.3770 & 3.6396 & 3.3385 & 2.32$\times$ & 57.9\% & 41.71 \\
+    $10^8$ (DRAM) & \texttt{omp\_simd\_static} & 8 & 24.3070 & 23.0956--27.6705 & 2.0924 & 1.6396 & 3.65$\times$ & 45.7\% & 65.82 \\
+    $10^8$ (DRAM) & \texttt{omp\_red\_guided} & 8 & 22.4893 & 22.1260--25.4959 & 1.3483 & 1.2417 & 3.95$\times$ & 49.4\% & 71.14 \\
+    $10^8$ (DRAM) & \texttt{omp\_simd\_static} & 22 & 21.7882 & 21.2068--22.8540 & 1.2159 & 0.7050 & 4.08$\times$ & 18.5\% & 73.43 \\
+    $10^8$ (DRAM) & \texttt{omp\_red\_static} & 22 & \textbf{21.4984} & 21.0226--23.0954 & 1.2861 & 0.7852 & \textbf{4.13$\times$} & 18.8\% & \textbf{74.42} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig1_execution_time_scaling.png}
+  \caption{Thời gian thực thi theo số luồng trên bốn quy mô dữ liệu $N \in \{10^5, 10^6, 10^7, 10^8\}$ (A1).}
+  \label{fig:a1-time}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig2_speedup_and_efficiency.png}
+  \caption{Speedup ($S_P$) và Efficiency ($E_P$) của \texttt{omp\_simd\_static} so với \texttt{seq\_baseline} (A1).}
+  \label{fig:a1-scaling}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig3_bandwidth_roofline.png}
+  \caption{Băng thông bộ nhớ hiệu dụng (GB/s) và trần bão hòa DRAM LPDDR5x ($\approx 74.4$~GB/s) theo mô hình Roofline.}
+  \label{fig:a1-roofline}
+\end{figure}
+
+\textbf{Nhận xét chính:}
+\begin{itemize}
+  \item \textbf{Dữ liệu nhỏ ($N=10^5$, 1.53~MiB):} SIMD đơn luồng tăng tốc \textbf{2.30$\times$} ($0.0457 \to 0.0199\text{ ms}$); song khi bật 22 luồng, chi phí tạo/barrier luồng ($\sim 60\ \mu$s) lớn hơn cả thời gian tính toán khiến tốc độ chậm ngược lại (\textbf{0.55$\times$}).
+  \item \textbf{Vừa bộ nhớ đệm L3 ($N=10^6$, 15.3~MiB $< 24$~MiB):} Không bị nghẽn DRAM, \texttt{omp\_simd\_static} đạt đỉnh \textbf{5.07$\times$} ở 8 luồng với băng thông L3 \textbf{119.14~GB/s}.
+  \item \textbf{Dữ liệu lớn trên DRAM ($N=10^8$, 1.49~GiB):} Speedup tiệm cận ngang tại \textbf{4.13$\times$} ($P=22$, $21.50\text{ ms}$) đúng với trần băng thông bộ nhớ chính $\approx 74.4\text{ GB/s}$, minh chứng trực tiếp cho giới hạn của \textit{Memory-Bandwidth Bound}.
+\end{itemize}
+
+\section{Tranh chấp đồng bộ, False Sharing và lập lịch trên CPU lai}
+
+Tại $N = 10^6$ (dữ liệu nằm trong L3 Cache nên bộc lộ rõ nhất chi phí giao thức nhất quán cache MESI), Hình~\ref{fig:a1-sync} cho thấy:
+\begin{itemize}
+  \item \textbf{\texttt{omp\_atomic}:} Tăng từ $8.61\text{ ms}$ ($P=1$) vọt lên \textbf{83.16~ms} ($P=22$) — chậm hơn bản tuần tự \textbf{122 lần} ($S_{22} = 0.0082\times$) do khóa tranh chấp một ô nhớ duy nhất.
+  \item \textbf{False Sharing vs. Cache-Line Padding:} Tại $P=8$, \texttt{omp\_false\_sharing} mất $1.1211\text{ ms}$; chỉ cần bổ sung căn chỉnh 64~byte (\texttt{omp\_padded}) thời gian giảm còn $0.7208\text{ ms}$ (\textbf{nhanh hơn 35.7\%}).
+  \item \textbf{Tích tụ trên thanh ghi (\texttt{omp\_simd\_static}):} Đạt \textbf{0.1343~ms} ở $P=8$ — nhanh hơn \texttt{omp\_padded} tới \textbf{5.37 lần} và nhanh hơn \texttt{omp\_atomic} tới \textbf{495 lần} tại cùng $P=8$.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig4_synchronization_false_sharing.png}
+  \caption{So sánh chi phí đồng bộ \texttt{atomic}, \textit{False Sharing}, đệm 64-byte và \texttt{reduction} tại $N = 10^6$.}
+  \label{fig:a1-sync}
+\end{figure}
+
+Trên kiến trúc nhân lai tại $N = 10^8$ (Hình~\ref{fig:a1-hybrid}): tại vùng chuyển tiếp $P=8$ (kết hợp P-core và E-core), \texttt{schedule(guided)} đạt \textbf{22.49~ms} ($3.95\times$) và \texttt{schedule(dynamic)} đạt $23.57\text{ ms}$ ($3.77\times$), đều vượt \texttt{schedule(static)} ($25.24\text{ ms}$, $3.52\times$) nhờ tự điều phối khối lượng cho nhân nhanh. Khi lên tới $P=22$ (bão hòa trần DRAM), \texttt{schedule(static)} giữ lợi thế tốt nhất (\textbf{21.50~ms}, $4.13\times$) vì tối ưu tính địa phương bộ nhớ.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig5_hybrid_scheduling.png}
+  \caption{Hiệu năng các chiến lược ánh xạ \texttt{static}, \texttt{dynamic}, \texttt{guided} trên CPU lai Intel Core Ultra 7 155H ($N=10^8$).}
+  \label{fig:a1-hybrid}
+\end{figure}
+
+\section{Tách pha thời gian, Định luật Amdahl và cờ tối ưu trình biên dịch}
+
+Bảng~\ref{tab:a1-phases} và Hình~\ref{fig:a1-phases} trình bày kết quả tách pha tại $N = 10^7$ (152.6~MiB). Khi khâu khởi tạo chạy tuần tự (\texttt{phase\_seq\_init}, chiếm 87.1\% tổng thời gian) hoặc đọc đĩa nhị phân (\texttt{phase\_disk\_io}, chiếm 89.9\% tổng thời gian), tăng tốc phần tính toán hầu như không kéo giảm được tổng thời gian toàn trình đúng theo \textbf{Định luật Amdahl} ($S_{\text{total}}$ bị chặn ở $1.17\times$ và $1.03\times$). Chỉ khi song song hóa luôn cả bước khởi tạo theo chiến lược \textbf{First-Touch} (\texttt{phase\_par\_init}), tổng thời gian mới giảm từ $52.45\text{ ms}$ xuống \textbf{19.48~ms} ($S_{\text{total}} = \mathbf{2.69\times}$).
+
+\begin{table}[H]
+  \centering
+  \caption{Phân tách thời gian toàn trình và Định luật Amdahl tại $N = 10^7$ (A1, đơn vị: ms)}
+  \label{tab:a1-phases}
+  \small
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabular}{L{2.85cm} C{0.7cm} R{1.75cm} R{1.55cm} R{1.5cm} R{1.35cm} R{1.3cm} R{1.3cm}}
+    \toprule
+    \rowcolor{hustnavy!10}
+    \textbf{Kịch bản} & \textbf{$P$} & \textbf{Alloc+Init} & \textbf{Disk I/O} & \textbf{Compute} & \textbf{Total} & \textbf{$S_{\text{comp}}$} & \textbf{$S_{\text{total}}$} \\
+    \midrule
+    \texttt{phase\_seq\_init} & 1 & 49.27 & 0.63 & 6.69 & 56.56 & 1.00$\times$ & 1.00$\times$ \\
+    \texttt{phase\_seq\_init} & 16 & 43.48 & 0.45 & 4.12 & 48.37 & 1.62$\times$ & 1.17$\times$ \\
+    \texttt{phase\_seq\_init} & 22 & 43.83 & 0.64 & 4.64 & 49.16 & 1.44$\times$ & 1.15$\times$ \\
+    \midrule
+    \texttt{phase\_par\_init} & 1 & 45.29 & 0.56 & 6.79 & 52.45 & 1.00$\times$ & 1.00$\times$ \\
+    \texttt{phase\_par\_init} & 8 & 16.82 & 0.55 & \textbf{2.88} & 20.26 & \textbf{2.35$\times$} & 2.59$\times$ \\
+    \texttt{phase\_par\_init} & 22 & \textbf{16.17} & 0.53 & 3.31 & \textbf{19.48} & 2.05$\times$ & \textbf{2.69$\times$} \\
+    \midrule
+    \texttt{phase\_disk\_io} & 1 & 0.00 & 61.61 & 6.55 & 68.53 & 1.00$\times$ & 1.00$\times$ \\
+    \texttt{phase\_disk\_io} & 8 & 0.00 & 65.05 & 4.50 & 69.55 & 1.46$\times$ & 0.99$\times$ \\
+    \texttt{phase\_disk\_io} & 22 & 0.00 & 61.72 & 5.09 & 66.49 & 1.29$\times$ & 1.03$\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{fig6_phase_breakdown_amdahl.png}
+  \caption{Phân tách thời gian \texttt{Alloc+Init}, \texttt{Disk I/O}, \texttt{Compute} và ảnh hưởng của Định luật Amdahl ($N=10^7$).}
+  \label{fig:a1-phases}
+\end{figure}
+
+Về cờ tối ưu hóa trình biên dịch tại $N = 10^7$ (Hình~\ref{fig:a1-flags}): chuyển từ \texttt{-O0} sang \texttt{-O3 -march=native} giúp \texttt{seq\_baseline} tăng tốc \textbf{2.55$\times$} ($21.15 \to 8.29\text{ ms}$) và \texttt{omp\_simd\_static (P=22)} đạt \textbf{2.49~ms} (tăng tốc tổng cộng \textbf{8.51$\times$} so với \texttt{seq -O0}). Trên toàn bộ 2.009 bản ghi thực nghiệm, sai số tương đối lớn nhất $|\hat{s}-s_{\text{kahan}}|/|s_{\text{kahan}}|$ đều nằm trong khoảng $1.1\times 10^{-16}$ đến $4.8\times 10^{-14}$, chứng minh tính ổn định số học cao.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{fig7_compiler_flags.png}
+  \caption{Ảnh hưởng của các mức tối ưu hóa trình biên dịch (\texttt{-O0}, \texttt{-O2}, \texttt{-O3 -march=native}) tại $N=10^7$.}
+  \label{fig:a1-flags}
+\end{figure}

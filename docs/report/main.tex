@@ -1,0 +1,257 @@
+% !TEX program = xelatex
+% Báo cáo Đồ án Học phần MI4364 — Tính toán song song (HUST, Khoa Toán - Tin)
+% Tương thích: Tectonic, XeLaTeX (TeX Live / MiKTeX) và Overleaf (compiler: XeLaTeX)
+
+\documentclass[12pt,a4paper]{report}
+
+% ========================
+%  LỀ TRANG CHUẨN IN HUST
+% ========================
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3.0cm,right=2.0cm,headheight=28pt,headsep=12pt]{geometry}
+
+% ========================
+%  FONT CHỮ TIẾNG VIỆT (XeLaTeX / Tectonic)
+% ========================
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,amsfonts}
+\IfFontExistsTF{Times New Roman}{%
+  \setmainfont{Times New Roman}[Ligatures=TeX]
+}{%
+  \setmainfont{TeX Gyre Termes}[Ligatures=TeX]
+}
+\IfFontExistsTF{Arial}{%
+  \setsansfont{Arial}[Ligatures=TeX,Scale=MatchLowercase]
+}{%
+  \setsansfont{TeX Gyre Heros}[Ligatures=TeX,Scale=MatchLowercase]
+}
+\IfFontExistsTF{Consolas}{%
+  \setmonofont{Consolas}[Scale=0.86]
+}{%
+  \setmonofont{Latin Modern Mono}[Scale=0.88]
+}
+\defaultfontfeatures{Ligatures=TeX}
+
+% ========================
+%  CÁC GÓI ĐỊNH DẠNG & ĐỒ HOẠ
+% ========================
+\usepackage{graphicx}
+\graphicspath{
+  {assets/}
+  {../../results/plots/}
+  {../../results/laptop2/plots/}
+  {../../A1_Dot_Product/results/charts/}
+}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc, backgrounds}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+% ========================
+%  BẢNG MÀU CHUẨN IN ẤN HUST
+% ========================
+\definecolor{hustred}{HTML}{A8001A}
+\definecolor{hustnavy}{HTML}{1B365D}
+\definecolor{hustteal}{HTML}{0F766E}
+\definecolor{hustamber}{HTML}{B45309}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{boxbg}{HTML}{F1F5F9}
+\definecolor{bordergray}{HTML}{CBD5E1}
+\definecolor{rowtint}{HTML}{F8FAFC}
+\definecolor{textmuted}{HTML}{475569}
+
+% ========================
+%  CẤU HÌNH HYPERREF (THÂN THIỆN IN ẤN)
+% ========================
+\hypersetup{
+  colorlinks=true,
+  linkcolor=hustnavy,
+  citecolor=hustnavy,
+  urlcolor=hustteal,
+  pdftitle={Báo cáo Đồ án MI4364 - Tính toán song song (A1 & A2) - ĐHBK Hà Nội},
+  pdfauthor={Nguyễn Việt Cường, Nguyễn Thanh Cương, Nguyễn Xuân Bắc},
+  pdfsubject={Tính toán song song - MI4364 - Mã lớp 174399 - Khoa Toán - Tin - HUST}
+}
+
+% ========================
+%  VIỆT HOÁ NHÃN MẶC ĐỊNH
+% ========================
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listfigurename}{Danh mục hình vẽ}
+\renewcommand{\listtablename}{Danh mục bảng biểu}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\renewcommand{\appendixname}{Phụ lục}
+\renewcommand{\partname}{Phần}
+
+% ========================
+%  GIÃN DÒNG, ĐOẠN & DANH SÁCH
+% ========================
+\setstretch{1.22}
+\setlength{\parindent}{0.8cm}
+\setlength{\parskip}{4pt}
+\setlist[itemize]{leftmargin=1.3cm, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.3cm, itemsep=2pt, topsep=3pt}
+
+% ========================
+%  TIÊU ĐỀ PHẦN, CHƯƠNG & MỤC
+% ========================
+\titleformat{\part}[display]
+  {\centering\normalfont\Huge\bfseries\color{hustnavy}}
+  {\vspace{2cm}\Large\MakeUppercase{\partname~\thepart}}
+  {14pt}
+  {\Huge\color{hustred}}
+  [\vspace{12pt}{\color{hustnavy}\titlerule[1.5pt]}]
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{hustnavy}}
+  {\large\MakeUppercase{\chaptertitlename~\thechapter}}
+  {6pt}
+  {\LARGE}
+  [\vspace{4pt}{\color{hustred}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{hustnavy}}
+  {\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{hustnavy!90!black}}
+  {\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% ========================
+%  CHÚ THÍCH HÌNH / BẢNG
+% ========================
+\captionsetup{
+  font={small},
+  labelfont={bf,color=hustnavy},
+  skip=6pt
+}
+\captionsetup[table]{position=top}
+
+% ========================
+%  HEADER & FOOTER
+% ========================
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{\chaptername~\thechapter.\ #1}{}}
+\fancyhead[L]{\footnotesize\color{textmuted}\textit{MI4364 — Tính toán song song}}
+\fancyhead[R]{\footnotesize\color{textmuted}\nouppercase{\leftmark}}
+\fancyfoot[L]{\small\color{textmuted}Khoa Toán - Tin, Đại học Bách khoa Hà Nội}
+\fancyfoot[R]{\small\bfseries\color{hustnavy}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \footrulewidth\hfill}}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[L]{\small\color{textmuted}Khoa Toán - Tin, Đại học Bách khoa Hà Nội}
+  \fancyfoot[R]{\small\bfseries\color{hustnavy}\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+}
+
+% ========================
+%  ĐỊNH DẠNG CODE LISTING
+% ========================
+\lstdefinestyle{ccode}{
+  language=C,
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{bordergray},
+  frameround=tttt,
+  keywordstyle=\color{hustnavy}\bfseries,
+  commentstyle=\color{hustteal}\itshape,
+  stringstyle=\color{hustred},
+  numberstyle=\tiny\color{textmuted},
+  numbers=left,
+  numbersep=8pt,
+  stepnumber=1,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  tabsize=4,
+  xleftmargin=12pt,
+  xrightmargin=4pt,
+  aboveskip=8pt,
+  belowskip=8pt,
+  captionpos=b,
+  morekeywords={uint64_t,uint32_t,size_t,int64_t,alignas,omp_sched_static,omp_sched_dynamic,SearchConfig,ScheduleKind,Result}
+}
+\lstset{style=ccode}
+
+% ========================
+%  HỘP NHẤN MẠNH (TCOLORBOX)
+% ========================
+\newtcolorbox{keybox}[1][]{
+  enhanced,
+  colback=boxbg,
+  colframe=hustnavy,
+  coltitle=white,
+  colbacktitle=hustnavy,
+  boxrule=0.6pt,
+  leftrule=3.5pt,
+  arc=2pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  toptitle=3.5pt, bottomtitle=3.5pt,
+  fonttitle=\bfseries\small,
+  title={#1}
+}
+
+\newtcolorbox{ethicsbox}{
+  enhanced,
+  colback=hustred!4,
+  colframe=hustred,
+  boxrule=0.6pt,
+  leftrule=3.5pt,
+  arc=2pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+% Kiểu cột tiện dụng cho bảng
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+\emergencystretch=1.5em
+
+% Trang bìa (không đánh số)
+\input{chapters/cover}
+
+% Phần đầu (đánh số La Mã)
+\pagenumbering{roman}
+\input{chapters/frontmatter}
+
+% Nội dung chính (đánh số Ả Rập)
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/part1_a1_dot_product}
+\input{chapters/part2_a2_bruteforce}
+\input{chapters/conclusion}
+
+\end{document}
