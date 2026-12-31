@@ -29,7 +29,7 @@ from xml.sax.saxutils import escape
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORTRAIT_PRINTABLE_W = 9638   # A4 (11906) - 2 x 1134 (~2cm margins)
-LANDSCAPE_PRINTABLE_W = 14838  # A4 (16838) - 2 x 1000 (~1.76cm margins)
+LANDSCAPE_PRINTABLE_W = 15138  # A4 (16838) - 2 x 850 (~1.5cm margins)
 
 INLINE_RE = re.compile(
     r"(\*\*(?:(?!\*\*).)+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|(?<!\*)\*[^*\n]+\*(?!\*))"
@@ -207,7 +207,7 @@ DOCX_STYLES_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <w:basedOn w:val="Normal"/>
     <w:pPr>
       <w:keepNext/>
-      <w:spacing w:before="200" w:after="80"/>
+      <w:spacing w:before="110" w:after="55"/>
     </w:pPr>
     <w:rPr><w:b/><w:color w:val="1E3A8A"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
   </w:style>
@@ -314,10 +314,11 @@ def make_docx_table(table_rows: list[list[str]], alignments: list[str], printabl
     is_matrix = table_rows[0][0].strip() == "Hạng mục" and ncols == 5
 
     if is_matrix:
-        w0 = int(printable_w * 0.14)
+        w0 = int(printable_w * 0.13)
         w_each = int((printable_w - w0) / 4)
         col_widths = [w0, w_each, w_each, w_each, printable_w - w0 - 3 * w_each]
-        font_sz, pad_lr, pad_tb = 15, 70, 56
+        font_sz, pad_lr, pad_tb = 15, 60, 38
+        cell_line = "205"
         v_align = "top"
     else:
         col_widths = compute_col_widths(table_rows, printable_w)
@@ -327,6 +328,7 @@ def make_docx_table(table_rows: list[list[str]], alignments: list[str], printabl
             font_sz, pad_lr, pad_tb = 15, 38, 42
         else:
             font_sz, pad_lr, pad_tb = 17, 68, 48
+        cell_line = "220"
         v_align = "center"
     grid_cols = "".join(f'<w:gridCol w:w="{w}"/>' for w in col_widths)
 
@@ -355,7 +357,7 @@ def make_docx_table(table_rows: list[list[str]], alignments: list[str], printabl
                 f'<w:tcMar><w:top w:w="{pad_tb}" w:type="dxa"/><w:bottom w:w="{pad_tb}" w:type="dxa"/>'
                 f'<w:left w:w="{pad_lr}" w:type="dxa"/><w:right w:w="{pad_lr}" w:type="dxa"/></w:tcMar>'
                 f'<w:vAlign w:val="{v_align}"/></w:tcPr>'
-                f'<w:p><w:pPr><w:spacing w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="{jc_val}"/></w:pPr>{run_xml}</w:p></w:tc>'
+                f'<w:p><w:pPr><w:spacing w:after="0" w:line="{cell_line}" w:lineRule="auto"/><w:jc w:val="{jc_val}"/></w:pPr>{run_xml}</w:p></w:tc>'
             )
         trs.append(f"<w:tr>{trpr}{''.join(tcs)}</w:tr>")
 
@@ -376,7 +378,7 @@ def make_docx_table(table_rows: list[list[str]], alignments: list[str], printabl
       <w:tblGrid>{grid_cols}</w:tblGrid>
       {"".join(trs)}
     </w:tbl>
-    <w:p><w:pPr><w:spacing w:after="70"/></w:pPr></w:p>
+    <w:p><w:pPr><w:spacing w:before="0" w:after="20" w:line="120" w:lineRule="exact"/></w:pPr></w:p>
     """
 
 
@@ -526,7 +528,7 @@ def export_markdown_to_docx(
     if landscape:
         sect_xml = (
             '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>'
-            '<w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/>'
+            '<w:pgMar w:top="680" w:right="850" w:bottom="680" w:left="850" w:header="360" w:footer="360" w:gutter="0"/>'
         )
     else:
         sect_xml = (
@@ -587,7 +589,7 @@ def export_markdown_to_docx(
     root_el = ET.fromstring(document_xml.encode("utf-8"))
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
     all_text = "".join(t.text or "" for t in root_el.findall(".//w:t", ns))
-    bad = [tok for tok in ["**", "<br", "<BR", "$"] if tok in all_text]
+    bad = [tok for tok in ["**", "##", "<br", "<BR", "$"] if tok in all_text]
     if bad:
         raise RuntimeError(f"Stray markup tokens found in {docx_path}: {bad}")
 
