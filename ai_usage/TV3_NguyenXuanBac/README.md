@@ -8,9 +8,10 @@
   - **Đề tài riêng A2:** Khung ban đầu `src/benchmark.c`, `src/main.c`, `Makefile`, `scripts/plot_results.py` (PR #5) và dữ liệu đối chứng **Máy 2** (`results/laptop2/` — PR #10).
 
 ## Tài liệu AI_USAGE & Minh chứng đầy đủ của TV3
-- **Tổng hợp cá nhân TV3 (A1 + A2/Máy 2 + log kiểm thử thật 31/12/2026):**
+- **Bảng tổng hợp 1 trang ngang A4 của TV3 (đúng mẫu `request.docx`):**
   - Markdown: [AI_USAGE_NXB.md](AI_USAGE_NXB.md)
   - Word: [AI_USAGE_NXB.docx](AI_USAGE_NXB.docx)
+  - PDF: [AI_USAGE_NXB.pdf](AI_USAGE_NXB.pdf)
 - **Chi tiết 9 phiên nhật ký bài chung A1:**
   - Markdown: [A1_Dot_Product/AI_USAGE.md](../../A1_Dot_Product/AI_USAGE.md)
   - Word: [A1_Dot_Product/AI_USAGE.docx](../../A1_Dot_Product/AI_USAGE.docx)
