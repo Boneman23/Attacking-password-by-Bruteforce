@@ -12,6 +12,7 @@ Tài liệu này ghi nhận **trung thực, độc lập phần việc cá nhân
 | **Học phần / Mã lớp** | Tính toán song song (`MI4364`) — Mã lớp: `174399` — Học kỳ: `2026.1` |
 | **Giảng viên hướng dẫn** | TS. Vũ Thành Nam — Khoa Toán - Tin, Đại học Bách khoa Hà Nội |
 | **Đề tài** | **A1:** Tích vô hướng 2 vector (C++17 + OpenMP) & **A2:** Benchmark/CLI/Plotting Brute Force MD5 (đối chứng Máy 2) |
+| **Công cụ AI sử dụng chính** | Google Antigravity IDE (mô hình Gemini) & Trợ lý AI tạo sinh (LLM) |
 | **Tài liệu liên quan khác** | Nhật ký chi tiết 9 phiên A1: [A1_Dot_Product/AI_USAGE.md](../../A1_Dot_Product/AI_USAGE.md) ([.docx](../../A1_Dot_Product/AI_USAGE.docx)) · Báo cáo tổng hợp: [AI_USAGE_BaoCao.md](../AI_USAGE_BaoCao.md) · Nhật ký chung: [AI_USAGE.md](../../AI_USAGE.md) · TV2: [AI_USAGE_NVC.md](../TV2_NguyenVietCuong/AI_USAGE_NVC.md) |
 
 ---
@@ -27,57 +28,24 @@ Theo mục B.2 của đề cương học phần, việc **minh chứng** tập t
 
 ---
 
-## Phần I. Nhật ký sử dụng AI (theo đúng mẫu mục B.2)
+<!-- PAGEBREAK -->
 
-### 1
-- **Thời gian:** `2026-12-05` (khớp commits `2b252d1`, `7d270d7`)
-- **Người sử dụng:** Nguyễn Xuân Bắc (`202418845` — `Nguyen Xuan Bac`)
-- **Công cụ/mô hình:** Trợ lý AI tạo sinh (LLM) *(hỗ trợ lập trình & phân tích)*
-- **Mục đích:** Xây dựng khung module benchmark (`include/benchmark.h`, `src/benchmark.c`), giao diện CLI (`src/main.c`), `Makefile` và script thống kê/vẽ biểu đồ `scripts/plot_results.py` cho đề tài A2.
-- **Prompt hoặc tóm tắt prompt:** Cung cấp đặc tả giao diện `include/benchmark.h` và kế hoạch thí nghiệm EXP-01 (quy mô `N`), EXP-02 (số luồng `P`), EXP-03 (`static` vs `dynamic`), yêu cầu chạy warm-up + tối thiểu 5 lần lặp mỗi cấu hình, xuất CSV và viết script Python tính Median, Min–Max, IQR, Std, Speedup, Efficiency và vẽ biểu đồ PNG.
-- **Kết quả:** Khung `src/benchmark.c`, `src/main.c`, `Makefile`, `scripts/plot_results.py` và các biểu đồ `exp01`–`exp03` ban đầu.
-- **Phần đã sử dụng:** Cấu trúc vòng lặp warm-up + 5 runs, kiểm tra hợp lệ các cột CSV đầu vào và hàm vẽ biểu đồ bằng `matplotlib`.
-- **Chỉnh sửa của cá nhân:** Mở rộng quy mô đo lên `L = 6, 7, 8` (`N = 10^6, 10^7, 10^8`), xử lý fallback baseline tuần tự cho EXP-03 và chuẩn hóa thư mục xuất `results/plots/`.
-- **Kiểm chứng:** Chạy thử biên dịch, thực thi `benchmark` tạo CSV và `python scripts/plot_results.py` sinh đầy đủ bảng `summary_metrics.csv` và 5 biểu đồ PNG.
-- **Commit/PR liên quan:** `2b252d1`, `7d270d7` — Pull Request #5 (`4a10ed6`).
+## Phần I. Nhật ký sử dụng AI
 
-### 2
-- **Thời gian:** `2026-12-08` (9 phiên chi tiết từ `16:23` đến `21:47` UTC+7)
-- **Người sử dụng:** Nguyễn Xuân Bắc (`202418845` — `bacdeptrai`)
-- **Công cụ/mô hình:** Google Antigravity IDE (mô hình Gemini)
-- **Mục đích:** Thiết kế PCAM, cài đặt, kiểm thử, chạy thực nghiệm đa quy mô và hoàn thiện tài liệu cho toàn bộ **bài thực hiện chung A1 (`A1_Dot_Product/`)** — xem đầy đủ 9 phiên riêng tại [A1_Dot_Product/AI_USAGE.md](../../A1_Dot_Product/AI_USAGE.md).
-- **Prompt hoặc tóm tắt prompt:** Yêu cầu lập kế hoạch PCAM 4 bước cho tích vô hướng 2 vector với C++17 & OpenMP, quản lý vùng nhớ căn chỉnh 64-byte theo RAII (`AlignedVector`), sinh dữ liệu tất định phi trạng thái (`SplitMix64` — CC0), tách thời gian `alloc/init/io/compute/total`, cài đặt 2 hàm tuần tự + 7 biến thể OpenMP (`atomic`, `false_sharing`, `padded`, `red_static/dynamic/guided`, `simd_static`), chạy đo thật 4 quy mô × 8 mức luồng × (1 warm-up + 7 runs), vẽ 7 biểu đồ PNG và xuất `REPORT.docx`, `SLIDES.pptx`.
-- **Kết quả:** Toàn bộ cây thư mục `A1_Dot_Product/` (42 tệp theo dõi, **2.009 bản ghi đo thật**, 7 biểu đồ `fig1`–`fig7.png`, báo cáo, slide và `AI_USAGE.md/.docx`).
-- **Phần đã sử dụng:** Thiết kế PCAM, mã nguồn C++17/OpenMP, bộ script build/experiment/chart/export OpenXML.
-- **Chỉnh sửa của cá nhân:** Chuẩn hóa thuật ngữ tiếng Việt theo slide học phần, chọn các mốc luồng `1, 2, 4, 6, 8, 12, 16, 22` khớp CPU `Intel Core Ultra 7 155H`, dùng `volatile double` đối xứng trong `UnpaddedCell`/`CacheLineAlignedCell` để cô lập công bằng hiệu ứng False Sharing, gỡ gitlink lỗi `160000` và replay 8 commits vào `A1_Dot_Product/`.
-- **Kiểm chứng:** Biên dịch tĩnh sạch (`-O3 -march=native -fopenmp -static`, `-Wall -Wextra`), chạy `test_dot_product.exe data` đạt `[PASS]`, đối chiếu sai số tương đối với cộng bù Kahan `< 5e-14`, kiểm tra XML hợp lệ trên `.docx`/`.pptx`, xác nhận `git ls-tree HEAD A1_Dot_Product` là `040000 tree`.
-- **Commit/PR liên quan:** `22ae553`, `ee6072d`, `7fd6ab4`, `18b6631`, `2fc53d9`, `dee9ab8`, `2948ff9`, `9798c16`, `169cb5d`, `1d79e52` — Pull Request #8 (`1e36b9e`).
-
-### 3
-- **Thời gian:** `2026-12-13` (khớp commit `0ed5ee5`)
-- **Người sử dụng:** Nguyễn Xuân Bắc (`202418845` — `bacdeptrai`)
-- **Công cụ/mô hình:** Google Antigravity IDE (mô hình Gemini)
-- **Mục đích:** Chạy lại thực nghiệm đối chứng bài **A2 (Brute Force MD5)** trên **Máy 2 (`Intel Core Ultra 7 155H`, MSYS2 GCC 16.2.0, OpenMP 5.2 / GNU `libgomp`)** với 6 mức luồng `1, 2, 4, 8, 16, 22`, cập nhật biểu đồ và nhận xét kiến trúc CPU lai.
-- **Prompt hoặc tóm tắt prompt:** Điều chỉnh mốc luồng EXP-02 trong `src/benchmark.c` và `tests/test_parallel.c` sang `{1, 2, 4, 8, 16, 22}`, biên dịch và chạy lại benchmark đầy đủ, vẽ lại 5 biểu đồ và cập nhật phần phân tích cho CPU lai 6P + 8E + 2LPE.
-- **Kết quả:** Tệp dữ liệu đo thô thật (`90` bản ghi, nay lưu tại `results/laptop2/benchmark.csv`), `summary_metrics.csv`, 5 biểu đồ PNG (`results/laptop2/plots/`) và phân tích chuyên sâu trên CPU lai (`16.548 s` → `2.299 s` @ 22T, Speedup `7.20×`, `43.50 M/s`, `dyn(1)` chậm `23.935 s`).
-- **Phần đã sử dụng:** Tự động hóa cập nhật tham số luồng, chạy script vẽ biểu đồ và hỗ trợ diễn giải sự khác biệt giữa GNU `libgomp` và LLVM `libomp` cũng như kiến trúc P/E/LP E-core.
-- **Chỉnh sửa của cá nhân:** Giữ nguyên toàn bộ số liệu thực đo trên Máy 2 để đối chiếu song song với Máy 1 (`i5-12450HX`) trong báo cáo tổng hợp `docs/BaoCao_MI4364_TinhToanSongSong.pdf`.
-- **Kiểm chứng:** Unit tests A2 đạt 24/24, 14/14, 51/51 PASS trên mốc 1–22 luồng; đối chiếu toàn vẹn `benchmark.csv` với `summary_metrics.csv` (0 NaN).
-- **Commit/PR liên quan:** `0ed5ee5` — Pull Request #10 (`8195dd8`).
-
-### 4
-- **Thời gian:** `2026-12-31`
-- **Người sử dụng:** Nguyễn Xuân Bắc (`202418845` — `bacdeptrai`)
-- **Công cụ/mô hình:** Google Antigravity IDE (mô hình Gemini)
-- **Mục đích:** Đồng bộ nhánh `feature/nxb` theo `origin/main` (`d354428`, bảo toàn nguyên vẹn báo cáo LaTeX PDF và toàn bộ kết quả PR #10–#12 của nhóm), bổ sung tài liệu khai báo cá nhân `ai_usage/TV3_NguyenXuanBac/AI_USAGE_NXB.{md,docx}`, xuất bản Word `.docx` cho `AI_USAGE.md` và `CONTRIBUTIONS.md` ở thư mục gốc, và chạy kiểm thử xác nhận lại cả A1 & A2 trên Máy 2.
-- **Prompt hoặc tóm tắt prompt:** Rà soát các mục nộp còn thiếu sau khi kiểm tra `origin/main`; giữ nguyên báo cáo LaTeX PDF tổng hợp và tài liệu của TV2, bổ sung `AI_USAGE_NXB.md/.docx` cho TV3, xuất `AI_USAGE.docx`/`CONTRIBUTIONS.docx` gốc, kiểm thử lại toàn bộ và merge/push lên GitHub (không tạo giả ảnh chụp màn hình hay log chat AI).
-- **Kết quả:** Tệp `ai_usage/TV3_NguyenXuanBac/AI_USAGE_NXB.{md,docx}`, `AI_USAGE.docx`, `CONTRIBUTIONS.docx`, `scripts/export_docx.py`, cập nhật liên kết điều hướng tại `ai_usage/TV3_NguyenXuanBac/README.md`, `ai_usage/AI_USAGE_BaoCao.md`, `AI_USAGE.md` và `README.md`.
-- **Phần đã sử dụng:** Script đóng gói OpenXML thuần thư viện chuẩn Python (`scripts/export_docx.py`) xử lý `<br>` trong bảng, định dạng in đậm/in nghiêng lồng nhau và kiểm tra XML tự động.
-- **Chỉnh sửa của cá nhân:** Chỉ cập nhật liên kết bổ sung (không sửa đổi báo cáo LaTeX PDF, mã nguồn C/C++ hay số liệu benchmark của bất kỳ thành viên nào); kiểm tra trực quan các tệp `.docx` xuất ra.
-- **Kiểm chứng:** Chạy lại thực tế trên Máy 2: A2 `scripts/build.ps1 unit-test` (**89/89 PASS**) + `smoke` (**8/8 khớp** `data/sample_hashes.txt`); A1 `test_dot_product.exe data` (**PASS** trong `130.755 ms`); kiểm tra cú pháp XML và trực quan từng tệp `.docx`.
-- **Commit/PR liên quan:** Commit bổ sung TV3 `AI_USAGE_NXB` & DOCX gốc trên nhánh `feature/nxb`, hợp nhất vào `main`.
+| Hạng mục | Lần 1 (A2 — Benchmark & CLI) | Lần 2 (A1 — Tích vô hướng 2 vector) | Lần 3 (A2 — Đối chứng Máy 2) | Lần 4 (Đồng bộ & Đóng gói) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Thời gian** | `05/12/2026` | `08/12/2026` (9 phiên, 16:23–21:47) | `13/12/2026` | `31/12/2026` |
+| **Mục đích** | Xây dựng khung module benchmark (`include/benchmark.h`, `src/benchmark.c`), giao diện CLI (`src/main.c`), `Makefile` và script vẽ biểu đồ `scripts/plot_results.py` cho đề tài A2. | Thiết kế PCAM, cài đặt, kiểm thử, thực nghiệm đa quy mô và hoàn thiện tài liệu cho toàn bộ **bài chung A1** (`A1_Dot_Product/`, chi tiết 9 phiên tại [A1_Dot_Product/AI_USAGE.md](../../A1_Dot_Product/AI_USAGE.md)). | Chạy lại thực nghiệm đối chứng bài **A2 (Brute Force MD5)** trên **Máy 2** (`Intel Core Ultra 7 155H`, MSYS2 GCC 16.2.0, OpenMP 5.2 / GNU `libgomp`) với 6 mức luồng `1, 2, 4, 8, 16, 22`. | Đồng bộ `feature/nxb` theo `origin/main` (`d354428`), hoàn thiện `AI_USAGE_NXB.{md,docx}`, xuất bản Word gốc `AI_USAGE.docx`, `CONTRIBUTIONS.docx` và kiểm thử lại A1 & A2 trên Máy 2. |
+| **Prompt** | Cung cấp API `benchmark.h` và kế hoạch EXP-01 (quy mô `N`), EXP-02 (số luồng `P`), EXP-03 (`static` vs `dynamic`); yêu cầu chạy warm-up + 5 lần lặp, xuất CSV và vẽ biểu đồ thống kê (Median, Min–Max, IQR, Std). | Lập kế hoạch PCAM 4 bước cho tích vô hướng 2 vector (C++17 & OpenMP), RAII `AlignedVector` 64B, `SplitMix64` (CC0), tách pha thời gian, 2 hàm tuần tự + 7 biến thể OpenMP, đo 4 quy mô × 8 mức luồng × (1 warm-up + 7 runs), vẽ 7 biểu đồ và xuất DOCX/PPTX. | Đổi mốc luồng EXP-02 trong `src/benchmark.c` và `tests/test_parallel.c` sang `{1, 2, 4, 8, 16, 22}`, biên dịch chạy lại benchmark, vẽ lại 5 biểu đồ và phân tích hiệu năng trên CPU lai 6P + 8E + 2LPE. | Rà soát mục nộp thiếu theo `origin/main`; giữ nguyên báo cáo LaTeX PDF và phần của TV2; trình bày nhật ký TV3 thành bảng ngang đúng 8 dòng như mẫu, xuất `.docx` và merge/push GitHub (không tạo giả ảnh/log chat AI). |
+| **Kết quả** | Khung `src/benchmark.c`, `src/main.c`, `Makefile`, `scripts/plot_results.py` và các biểu đồ `exp01`–`exp03` ban đầu. | Toàn bộ `A1_Dot_Product/` (42 tệp, **2.009 bản ghi đo thật**, 7 biểu đồ `fig1`–`fig7.png`, báo cáo, slide và `AI_USAGE.md/.docx`). | Dữ liệu đo thật **90 bản ghi** (`results/laptop2/benchmark.csv`), `summary_metrics.csv`, 5 biểu đồ PNG (`results/laptop2/plots/`) và phân tích CPU lai (`16.548 s` → `2.299 s` @ 22T, Speedup `7.20×`, `43.50 M/s`). | `AI_USAGE_NXB.{md,docx}` (bảng ngang 8 dòng Landscape), `AI_USAGE.docx`, `CONTRIBUTIONS.docx`, `scripts/export_docx.py` và cập nhật liên kết tại `README.md`, `AI_USAGE.md`, `ai_usage/AI_USAGE_BaoCao.md`. |
+| **Phần đã sử dụng** | Cấu trúc vòng lặp warm-up + 5 runs, kiểm tra cột CSV đầu vào và hàm vẽ biểu đồ bằng `matplotlib`. | Thiết kế PCAM, mã nguồn C++17/OpenMP, bộ script build/experiment/chart/export OpenXML. | Tự động hóa cập nhật tham số luồng, chạy script vẽ biểu đồ và hỗ trợ diễn giải khác biệt GNU `libgomp` vs LLVM `libomp`. | Script đóng gói OpenXML thuần Python (`scripts/export_docx.py`) hỗ trợ khổ ngang Landscape, xuống dòng trong ô bảng, định dạng lồng nhau và kiểm tra XML tự động. |
+| **Chỉnh sửa của nhóm** | Mở rộng quy mô đo lên `L = 6, 7, 8` (`N = 10^6, 10^7, 10^8`), xử lý fallback tuần tự cho EXP-03 và chuẩn hóa thư mục `results/plots/`. | Chuẩn hóa thuật ngữ tiếng Việt theo slide, chọn mốc luồng khớp `Ultra 7 155H`, dùng `volatile double` đối xứng cô lập False Sharing, gỡ gitlink lỗi `160000` và replay 8 commits vào `A1_Dot_Product/`. | Giữ nguyên toàn bộ số liệu thực đo Máy 2 để đối chiếu song song với Máy 1 (`i5-12450HX`) trong báo cáo tổng hợp `BaoCao_MI4364_TinhToanSongSong.pdf`. | Chỉ cập nhật liên kết bổ sung (không ghi đè báo cáo LaTeX PDF, mã nguồn C/C++ hay số liệu CSV của thành viên khác); chuyển `AI_USAGE_NXB` sang bảng ngang 8 dòng và kiểm tra trực quan DOCX. |
+| **Kiểm chứng** | Biên dịch, chạy `benchmark` tạo CSV và chạy `python scripts/plot_results.py` sinh đủ `summary_metrics.csv` và 5 ảnh PNG. | Biên dịch tĩnh sạch (`-O3 -march=native -fopenmp -static`, `-Wall -Wextra`), `test_dot_product.exe data` `[PASS]`, sai số Kahan `< 5e-14`, XML `.docx/.pptx` hợp lệ, `git ls-tree` là `040000 tree`. | Unit tests A2 đạt 24/24, 14/14, 51/51 PASS trên mốc 1–22 luồng; đối chiếu toàn vẹn `benchmark.csv` với `summary_metrics.csv` (0 NaN). | Chạy lại ngày `31/12/2026` trên Máy 2: A2 `unit-test` (**89/89 PASS**) + `smoke` (**8/8 khớp**); A1 `test_dot_product.exe` (**PASS** `130.755 ms`); kiểm tra XML hợp lệ và trực quan `AI_USAGE_NXB.docx`. |
+| **Commit/issue liên quan** | `2b252d1`, `7d270d7` — PR #5 (`4a10ed6`) | `22ae553`, `ee6072d`–`1d79e52` — PR #8 (`1e36b9e`) | `0ed5ee5` — PR #10 (`8195dd8`) | `dc47661`, `24f9f85` & commit cập nhật bảng ngang trên `feature/nxb` |
 
 ---
+
+<!-- PAGEBREAK -->
 
 ## Phần II. Hệ thống minh chứng kiểm chứng
 
@@ -100,10 +68,11 @@ Theo mục B.2 của đề cương học phần, việc **minh chứng** tập t
 | 13 | `1d79e52` | `2026-12-08 21:47:03 +0700` | PR #8 (`1e36b9e`) | `docs(A1_Dot_Product): align directory paths for group repository integration` |
 | 14 | `0ed5ee5` | `2026-12-13 15:56:51 +0700` | PR #10 (`8195dd8`) | `Run Brute-Force benchmark with 1,2,4,8,16,22 threads and update plots/report` |
 
-> **Lệnh tái lập kiểm tra trên Git:**
-> ```bash
-> git log --reverse --date=iso --format="%h | %ad | %an | %s" --author="bacdeptrai" --author="Nguyen Xuan Bac"
-> ```
+**Lệnh tái lập kiểm tra trên Git:**
+
+```bash
+git log --reverse --date=iso --format="%h | %ad | %an | %s" --author="bacdeptrai" --author="Nguyen Xuan Bac"
+```
 
 ---
 
