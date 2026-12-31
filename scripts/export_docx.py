@@ -18,6 +18,7 @@ Handles:
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import sys
@@ -27,7 +28,8 @@ from xml.sax.saxutils import escape
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PRINTABLE_WIDTH_DXA = 9638  # A4 width (11906) - 2 x 1134 (~2cm margins)
+PORTRAIT_PRINTABLE_W = 9638   # A4 (11906) - 2 x 1134 (~2cm margins)
+LANDSCAPE_PRINTABLE_W = 14838  # A4 (16838) - 2 x 1000 (~1.76cm margins)
 
 INLINE_RE = re.compile(
     r"(\*\*(?:(?!\*\*).)+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|(?<!\*)\*[^*\n]+\*(?!\*))"
@@ -249,13 +251,13 @@ def make_header_xml(header_text: str) -> str:
 """
 
 
-def make_footer_xml(footer_left: str) -> str:
+def make_footer_xml(footer_left: str, printable_w: int = PORTRAIT_PRINTABLE_W) -> str:
     return f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:p>
     <w:pPr>
       <w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="CBD5E1"/></w:pBdr>
-      <w:tabs><w:tab w:val="right" w:pos="{PRINTABLE_WIDTH_DXA}"/></w:tabs>
+      <w:tabs><w:tab w:val="right" w:pos="{printable_w}"/></w:tabs>
       <w:spacing w:after="0"/>
     </w:pPr>
     <w:r>
@@ -278,7 +280,7 @@ def make_footer_xml(footer_left: str) -> str:
 """
 
 
-def compute_col_widths(table_rows: list[list[str]], total_w: int = PRINTABLE_WIDTH_DXA) -> list[int]:
+def compute_col_widths(table_rows: list[list[str]], total_w: int = PORTRAIT_PRINTABLE_W) -> list[int]:
     ncols = max(len(r) for r in table_rows)
     weights: list[float] = []
     for c in range(ncols):
@@ -305,19 +307,28 @@ def compute_col_widths(table_rows: list[list[str]], total_w: int = PRINTABLE_WID
     return widths
 
 
-def make_docx_table(table_rows: list[list[str]], alignments: list[str]) -> str:
+def make_docx_table(table_rows: list[list[str]], alignments: list[str], printable_w: int = PORTRAIT_PRINTABLE_W) -> str:
     if not table_rows:
         return ""
     ncols = max(len(r) for r in table_rows)
-    col_widths = compute_col_widths(table_rows, PRINTABLE_WIDTH_DXA)
-    grid_cols = "".join(f'<w:gridCol w:w="{w}"/>' for w in col_widths)
+    is_matrix = table_rows[0][0].strip() == "Hạng mục" and ncols == 5
 
-    if ncols >= 9:
-        font_sz, pad_lr, pad_tb = 14, 34, 42
-    elif ncols >= 6:
-        font_sz, pad_lr, pad_tb = 15, 38, 42
+    if is_matrix:
+        w0 = int(printable_w * 0.14)
+        w_each = int((printable_w - w0) / 4)
+        col_widths = [w0, w_each, w_each, w_each, printable_w - w0 - 3 * w_each]
+        font_sz, pad_lr, pad_tb = 15, 70, 56
+        v_align = "top"
     else:
-        font_sz, pad_lr, pad_tb = 17, 68, 48
+        col_widths = compute_col_widths(table_rows, printable_w)
+        if ncols >= 9:
+            font_sz, pad_lr, pad_tb = 14, 34, 42
+        elif ncols >= 6:
+            font_sz, pad_lr, pad_tb = 15, 38, 42
+        else:
+            font_sz, pad_lr, pad_tb = 17, 68, 48
+        v_align = "center"
+    grid_cols = "".join(f'<w:gridCol w:w="{w}"/>' for w in col_widths)
 
     trs: list[str] = []
     for r_idx, row in enumerate(table_rows):
@@ -329,21 +340,21 @@ def make_docx_table(table_rows: list[list[str]], alignments: list[str]) -> str:
             cw = col_widths[c_idx]
             al = alignments[c_idx] if c_idx < len(alignments) else "left"
             jc_val = {"center": "center", "right": "right"}.get(al, "left")
-            shd = (
-                '<w:shd w:val="clear" w:color="auto" w:fill="1E3A8A"/>'
-                if is_hdr
-                else ('<w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/>' if r_idx % 2 == 0 else "")
-            )
             if is_hdr:
+                shd = '<w:shd w:val="clear" w:color="auto" w:fill="1E3A8A"/>'
                 hdr_txt = re.sub(r"\*\*|`", "", cell)
                 run_xml = make_run(hdr_txt, bold=True, color="FFFFFF", size_half_pt=font_sz)
+            elif is_matrix and c_idx == 0:
+                shd = '<w:shd w:val="clear" w:color="auto" w:fill="EEF2FF"/>'
+                run_xml = format_inline_runs(cell, base_size=font_sz, base_color="1E3A8A")
             else:
+                shd = '<w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/>' if r_idx % 2 == 0 else ""
                 run_xml = format_inline_runs(cell, base_size=font_sz)
             tcs.append(
                 f'<w:tc><w:tcPr><w:tcW w:w="{cw}" w:type="dxa"/>{shd}'
                 f'<w:tcMar><w:top w:w="{pad_tb}" w:type="dxa"/><w:bottom w:w="{pad_tb}" w:type="dxa"/>'
                 f'<w:left w:w="{pad_lr}" w:type="dxa"/><w:right w:w="{pad_lr}" w:type="dxa"/></w:tcMar>'
-                f'<w:vAlign w:val="center"/></w:tcPr>'
+                f'<w:vAlign w:val="{v_align}"/></w:tcPr>'
                 f'<w:p><w:pPr><w:spacing w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="{jc_val}"/></w:pPr>{run_xml}</w:p></w:tc>'
             )
         trs.append(f"<w:tr>{trpr}{''.join(tcs)}</w:tr>")
@@ -351,7 +362,7 @@ def make_docx_table(table_rows: list[list[str]], alignments: list[str]) -> str:
     return f"""
     <w:tbl>
       <w:tblPr>
-        <w:tblW w:w="{PRINTABLE_WIDTH_DXA}" w:type="dxa"/>
+        <w:tblW w:w="{printable_w}" w:type="dxa"/>
         <w:tblBorders>
           <w:top w:val="single" w:sz="6" w:space="0" w:color="94A3B8"/>
           <w:left w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
@@ -369,7 +380,15 @@ def make_docx_table(table_rows: list[list[str]], alignments: list[str]) -> str:
     """
 
 
-def export_markdown_to_docx(md_path: str, docx_path: str, *, header_text: str, footer_left: str) -> None:
+def export_markdown_to_docx(
+    md_path: str,
+    docx_path: str,
+    *,
+    header_text: str,
+    footer_left: str,
+    landscape: bool = False,
+) -> None:
+    printable_w = LANDSCAPE_PRINTABLE_W if landscape else PORTRAIT_PRINTABLE_W
     with open(md_path, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
 
@@ -382,12 +401,17 @@ def export_markdown_to_docx(md_path: str, docx_path: str, *, header_text: str, f
     def flush_table() -> None:
         nonlocal table_buf, table_align
         if table_buf:
-            body_parts.append(make_docx_table(table_buf, table_align))
+            body_parts.append(make_docx_table(table_buf, table_align, printable_w))
             table_buf = []
             table_align = []
 
     for raw in lines:
         s = raw.rstrip()
+
+        if s.strip() == "<!-- PAGEBREAK -->":
+            flush_table()
+            body_parts.append('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
+            continue
 
         if s.strip().startswith("```"):
             flush_table()
@@ -499,6 +523,17 @@ def export_markdown_to_docx(md_path: str, docx_path: str, *, header_text: str, f
 
     flush_table()
 
+    if landscape:
+        sect_xml = (
+            '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>'
+            '<w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/>'
+        )
+    else:
+        sect_xml = (
+            '<w:pgSz w:w="11906" w:h="16838"/>'
+            '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>'
+        )
+
     document_xml = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
@@ -507,8 +542,7 @@ def export_markdown_to_docx(md_path: str, docx_path: str, *, header_text: str, f
     <w:sectPr>
       <w:headerReference w:type="default" r:id="rIdHeader"/>
       <w:footerReference w:type="default" r:id="rIdFooter"/>
-      <w:pgSz w:w="11906" w:h="16838"/>
-      <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>
+      {sect_xml}
     </w:sectPr>
   </w:body>
 </w:document>
@@ -545,7 +579,7 @@ def export_markdown_to_docx(md_path: str, docx_path: str, *, header_text: str, f
         zf.writestr("_rels/.rels", validate_xml(root_rels_xml, "_rels/.rels"))
         zf.writestr("word/styles.xml", validate_xml(DOCX_STYLES_XML, "word/styles.xml"))
         zf.writestr("word/header1.xml", validate_xml(make_header_xml(header_text), "word/header1.xml"))
-        zf.writestr("word/footer1.xml", validate_xml(make_footer_xml(footer_left), "word/footer1.xml"))
+        zf.writestr("word/footer1.xml", validate_xml(make_footer_xml(footer_left, printable_w), "word/footer1.xml"))
         zf.writestr("word/_rels/document.xml.rels", validate_xml(doc_rels_xml, "word/_rels/document.xml.rels"))
         zf.writestr("word/document.xml", validate_xml(document_xml, "word/document.xml"))
 
@@ -561,28 +595,39 @@ def export_markdown_to_docx(md_path: str, docx_path: str, *, header_text: str, f
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=["all", "nxb", "ai_usage", "contributions"], default="all")
+    args = parser.parse_args()
+
     jobs = [
         (
+            "nxb",
             os.path.join(ROOT_DIR, "ai_usage", "TV3_NguyenXuanBac", "AI_USAGE_NXB.md"),
             os.path.join(ROOT_DIR, "ai_usage", "TV3_NguyenXuanBac", "AI_USAGE_NXB.docx"),
             "Công khai Sử dụng AI & Minh chứng — TV3 (Nguyễn Xuân Bắc, 202418845)",
             "MI4364 • Lớp 174399 • HUST",
+            True,
         ),
         (
+            "ai_usage",
             os.path.join(ROOT_DIR, "AI_USAGE.md"),
             os.path.join(ROOT_DIR, "AI_USAGE.docx"),
             "Công khai Sử dụng Trí tuệ Nhân tạo (AI_USAGE — Toàn nhóm)",
             "MI4364 • Lớp 174399 • HUST",
+            False,
         ),
         (
+            "contributions",
             os.path.join(ROOT_DIR, "CONTRIBUTIONS.md"),
             os.path.join(ROOT_DIR, "CONTRIBUTIONS.docx"),
             "Đóng góp của các Thành viên (CONTRIBUTIONS)",
             "MI4364 • Lớp 174399 • HUST",
+            False,
         ),
     ]
-    for md_p, docx_p, hdr, ftr in jobs:
-        export_markdown_to_docx(md_p, docx_p, header_text=hdr, footer_left=ftr)
+    for key, md_p, docx_p, hdr, ftr, is_land in jobs:
+        if args.only in ("all", key):
+            export_markdown_to_docx(md_p, docx_p, header_text=hdr, footer_left=ftr, landscape=is_land)
     return 0
 
 
