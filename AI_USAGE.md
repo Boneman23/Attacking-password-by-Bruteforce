@@ -8,7 +8,7 @@ Tài liệu này ghi nhận trung thực việc sử dụng công cụ AI trong 
   - Báo cáo tổng hợp & đóng gói nộp bài: [ai_usage/AI_USAGE_BaoCao.md](ai_usage/AI_USAGE_BaoCao.md)
   - TV1 — Nguyễn Thanh Cương (`202418857`): [ai_usage/TV1_NguyenThanhCuong/](ai_usage/TV1_NguyenThanhCuong/)
   - TV2 — Nguyễn Việt Cường (`202418861`): [ai_usage/TV2_NguyenVietCuong/](ai_usage/TV2_NguyenVietCuong/) ([AI_USAGE_NVC.md](ai_usage/TV2_NguyenVietCuong/AI_USAGE_NVC.md), [AI_USAGE_NVC.docx](ai_usage/TV2_NguyenVietCuong/AI_USAGE_NVC.docx))
-  - TV3 — Nguyễn Xuân Bắc (`202418845`): [ai_usage/TV3_NguyenXuanBac/](ai_usage/TV3_NguyenXuanBac/)
+  - TV3 — Nguyễn Xuân Bắc (`202418845`): [ai_usage/TV3_NguyenXuanBac/](ai_usage/TV3_NguyenXuanBac/) ([AI_USAGE_NXB.md](ai_usage/TV3_NguyenXuanBac/AI_USAGE_NXB.md), [AI_USAGE_NXB.docx](ai_usage/TV3_NguyenXuanBac/AI_USAGE_NXB.docx))
 
 ---
 
