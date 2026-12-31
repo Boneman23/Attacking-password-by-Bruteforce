@@ -9,7 +9,7 @@ Tài liệu này ghi nhận riêng việc sử dụng công cụ AI trong quá t
 | **Báo cáo tổng hợp** | [AI_USAGE_BaoCao.md](AI_USAGE_BaoCao.md) | Nhật ký sử dụng AI & kiểm chứng cho báo cáo LaTeX PDF, slide, biểu đồ và hoàn thiện kho Git |
 | **TV1 — Nguyễn Thanh Cương (`202418857`)** | [TV1_NguyenThanhCuong/](TV1_NguyenThanhCuong/) | Tài khoản Git `cuonghoctoantin69` — đặt `AI_USAGE` & minh chứng cá nhân (generator, MD5 RFC 1321, tuần tự, unit test) |
 | **TV2 — Nguyễn Việt Cường (`202418861`)** | [TV2_NguyenVietCuong/](TV2_NguyenVietCuong/) | Tài khoản Git `Boneman23` — đã có [AI_USAGE_NVC.md](TV2_NguyenVietCuong/AI_USAGE_NVC.md) và [AI_USAGE_NVC.docx](TV2_NguyenVietCuong/AI_USAGE_NVC.docx) |
-| **TV3 — Nguyễn Xuân Bắc (`202418845`)** | [TV3_NguyenXuanBac/](TV3_NguyenXuanBac/) | Tài khoản Git `bacdeptrai` — dẫn chiếu sang [A1_Dot_Product/AI_USAGE.md](../A1_Dot_Product/AI_USAGE.md) (9 phiên A1) và bổ sung phần A2/Máy 2 |
+| **TV3 — Nguyễn Xuân Bắc (`202418845`)** | [TV3_NguyenXuanBac/](TV3_NguyenXuanBac/) | Tài khoản Git `bacdeptrai` — đã có [AI_USAGE_NXB.md](TV3_NguyenXuanBac/AI_USAGE_NXB.md), [AI_USAGE_NXB.docx](TV3_NguyenXuanBac/AI_USAGE_NXB.docx) và 9 phiên A1 tại [A1_Dot_Product/AI_USAGE.md](../A1_Dot_Product/AI_USAGE.md) |
 
 > Bản tóm tắt chung của cả nhóm (được tham chiếu trong `README.md` và Phụ lục A báo cáo PDF) vẫn được giữ nguyên tại [AI_USAGE.md](../AI_USAGE.md).
 

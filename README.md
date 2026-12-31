@@ -41,8 +41,8 @@ Xem chi tiết phân công và lịch sử commit tại [CONTRIBUTIONS.md](CONTR
 - **Slide thuyết trình (PowerPoint 16:9):** [docs/Presentation_Parallel_Brute_Force_HUST.pptx](docs/Presentation_Parallel_Brute_Force_HUST.pptx)
 - **Thiết kế PCAM (A2):** [docs/PCAM_DESIGN.md](docs/PCAM_DESIGN.md) | **Thiết kế PCAM (A1):** [A1_Dot_Product/docs/PCAM_DESIGN.md](A1_Dot_Product/docs/PCAM_DESIGN.md)
 - **Báo cáo Markdown rút gọn (A2):** [docs/report.md](docs/report.md) | **Báo cáo A1:** [A1_Dot_Product/docs/REPORT.md](A1_Dot_Product/docs/REPORT.md)
-- **Công khai sử dụng AI (mục B.2):** [AI_USAGE.md](AI_USAGE.md) & [A1_Dot_Product/AI_USAGE.md](A1_Dot_Product/AI_USAGE.md)
-- **Phân công & đóng góp thành viên:** [CONTRIBUTIONS.md](CONTRIBUTIONS.md)
+- **Công khai sử dụng AI (mục B.2):** [AI_USAGE.md](AI_USAGE.md) ([.docx](AI_USAGE.docx)) · [ai_usage/TV2_NguyenVietCuong/AI_USAGE_NVC.md](ai_usage/TV2_NguyenVietCuong/AI_USAGE_NVC.md) · [ai_usage/TV3_NguyenXuanBac/AI_USAGE_NXB.md](ai_usage/TV3_NguyenXuanBac/AI_USAGE_NXB.md) ([.docx](ai_usage/TV3_NguyenXuanBac/AI_USAGE_NXB.docx)) · [A1_Dot_Product/AI_USAGE.md](A1_Dot_Product/AI_USAGE.md)
+- **Phân công & đóng góp thành viên:** [CONTRIBUTIONS.md](CONTRIBUTIONS.md) ([.docx](CONTRIBUTIONS.docx))
 
 ---
 
