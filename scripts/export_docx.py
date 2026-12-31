@@ -389,6 +389,7 @@ def export_markdown_to_docx(
     header_text: str,
     footer_left: str,
     landscape: bool = False,
+    include_header_footer: bool = True,
 ) -> None:
     printable_w = LANDSCAPE_PRINTABLE_W if landscape else PORTRAIT_PRINTABLE_W
     with open(md_path, "r", encoding="utf-8") as f:
@@ -536,25 +537,36 @@ def export_markdown_to_docx(
             '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>'
         )
 
+    hf_refs = (
+        '<w:headerReference w:type="default" r:id="rIdHeader"/>'
+        '<w:footerReference w:type="default" r:id="rIdFooter"/>'
+        if include_header_footer
+        else ""
+    )
+
     document_xml = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     {"".join(body_parts)}
     <w:sectPr>
-      <w:headerReference w:type="default" r:id="rIdHeader"/>
-      <w:footerReference w:type="default" r:id="rIdFooter"/>
+      {hf_refs}
       {sect_xml}
     </w:sectPr>
   </w:body>
 </w:document>
 """
 
-    doc_rels_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    hf_rels = (
+        '<Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>'
+        '<Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'
+        if include_header_footer
+        else ""
+    )
+    doc_rels_xml = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-  <Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>
-  <Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+  {hf_rels}
 </Relationships>
 """
 
@@ -564,14 +576,19 @@ def export_markdown_to_docx(
 </Relationships>
 """
 
-    content_types_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    hf_ct = (
+        '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
+        '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
+        if include_header_footer
+        else ""
+    )
+    content_types_xml = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
-  <Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>
-  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
+  {hf_ct}
 </Types>
 """
 
@@ -580,8 +597,9 @@ def export_markdown_to_docx(
         zf.writestr("[Content_Types].xml", validate_xml(content_types_xml, "[Content_Types].xml"))
         zf.writestr("_rels/.rels", validate_xml(root_rels_xml, "_rels/.rels"))
         zf.writestr("word/styles.xml", validate_xml(DOCX_STYLES_XML, "word/styles.xml"))
-        zf.writestr("word/header1.xml", validate_xml(make_header_xml(header_text), "word/header1.xml"))
-        zf.writestr("word/footer1.xml", validate_xml(make_footer_xml(footer_left, printable_w), "word/footer1.xml"))
+        if include_header_footer:
+            zf.writestr("word/header1.xml", validate_xml(make_header_xml(header_text), "word/header1.xml"))
+            zf.writestr("word/footer1.xml", validate_xml(make_footer_xml(footer_left, printable_w), "word/footer1.xml"))
         zf.writestr("word/_rels/document.xml.rels", validate_xml(doc_rels_xml, "word/_rels/document.xml.rels"))
         zf.writestr("word/document.xml", validate_xml(document_xml, "word/document.xml"))
 
@@ -609,6 +627,7 @@ def main() -> int:
             "Công khai Sử dụng AI & Minh chứng — TV3 (Nguyễn Xuân Bắc, 202418845)",
             "MI4364 • Lớp 174399 • HUST",
             True,
+            False,
         ),
         (
             "ai_usage",
@@ -617,6 +636,7 @@ def main() -> int:
             "Công khai Sử dụng Trí tuệ Nhân tạo (AI_USAGE — Toàn nhóm)",
             "MI4364 • Lớp 174399 • HUST",
             False,
+            True,
         ),
         (
             "contributions",
@@ -625,11 +645,19 @@ def main() -> int:
             "Đóng góp của các Thành viên (CONTRIBUTIONS)",
             "MI4364 • Lớp 174399 • HUST",
             False,
+            True,
         ),
     ]
-    for key, md_p, docx_p, hdr, ftr, is_land in jobs:
+    for key, md_p, docx_p, hdr, ftr, is_land, show_hf in jobs:
         if args.only in ("all", key):
-            export_markdown_to_docx(md_p, docx_p, header_text=hdr, footer_left=ftr, landscape=is_land)
+            export_markdown_to_docx(
+                md_p,
+                docx_p,
+                header_text=hdr,
+                footer_left=ftr,
+                landscape=is_land,
+                include_header_footer=show_hf,
+            )
     return 0
 
 
